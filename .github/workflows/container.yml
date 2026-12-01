@@ -73,7 +73,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     steps:
       - name: Deploy update via SSH
-        uses: appleboy/ssh-action@v1.2.0
+        uses: appleboy/ssh-action@v1.2.5
         with:
           host: ${{ secrets.ORACLE_VM_HOST }}
           username: ${{ secrets.ORACLE_VM_USER || 'ubuntu' }}
