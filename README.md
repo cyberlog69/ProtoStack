@@ -159,7 +159,9 @@ Podman uses the same Dockerfile, and `docker-compose.yml` works with
 `deploy/podman/protostack.container`.
 
 Prebuilt multi-arch images (amd64 and arm64) are published by
-`.github/workflows/container.yml` to `ghcr.io/cyberlog69/protostack`.
+`.github/workflows/container.yml` to `ghcr.io/cyberlog69/protostack`. Each
+architecture is built on a matching native GitHub-hosted runner before being
+merged into a single manifest and deployed.
 
 Configs are included for Fly.io (`fly.toml`), Render (`render.yaml`) and Netlify
 (`netlify.toml`); Vercel, Railway, Koyeb and GCP Cloud Run need no extra file.

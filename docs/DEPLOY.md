@@ -103,7 +103,7 @@ public, or authenticate with a personal access token that has `read:packages`.
 
 ### Continuous Deployment (CD) to Oracle VM
 
-`.github/workflows/container.yml` automatically builds the multi-arch container image and deploys updates to the Oracle VM via SSH on pushes to `main`.
+`.github/workflows/container.yml` builds the amd64 and arm64 images on matching native GitHub-hosted runners (`ubuntu-latest` and `ubuntu-24.04-arm`), publishes one multi-arch manifest, and automatically deploys updates to the Oracle VM via SSH on pushes to `main`.
 
 To enable automatic deployment, configure these GitHub repository secrets under **Settings** ➔ **Secrets and variables** ➔ **Actions**:
 
