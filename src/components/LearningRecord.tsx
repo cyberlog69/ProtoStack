@@ -321,7 +321,7 @@ export default function LearningRecord() {
         <div className="h-2 rounded-full bg-slate-800 overflow-hidden" aria-hidden="true">
           <div
             data-print-fill
-            className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400"
+            className="h-full rounded-full bg-gradient-to-r from-console-lime to-console-cyan"
             style={{ width: `${pathPercent}%` }}
           />
         </div>

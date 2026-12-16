@@ -169,14 +169,14 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="spotlight-title"
-        className="relative w-full max-w-2xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl shadow-indigo-500/10 overflow-hidden flex flex-col z-10 max-h-[80vh]"
+        className="relative w-full max-w-2xl bg-console-panel border border-console-strong shadow-2xl shadow-black/50 overflow-hidden flex flex-col z-10 max-h-[80vh]"
       >
         <h2 id="spotlight-title" className="sr-only">
           Search lessons, reference cards, glossary terms and attacks
         </h2>
 
-        <div className="flex items-center px-4 py-3.5 border-b border-slate-800 bg-slate-950/90 gap-3">
-          <Search className="w-5 h-5 text-indigo-400 shrink-0" aria-hidden="true" />
+        <div className="flex items-center px-4 py-3.5 border-b border-console-line bg-console-bg gap-3">
+          <Search className="w-5 h-5 text-console-lime shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
@@ -217,18 +217,18 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
                   onClick={close}
                   onMouseEnter={() => setSelectedIndex(index)}
                   aria-current={selected ? 'true' : undefined}
-                  className={`flex items-center justify-between gap-3 p-3 rounded-xl transition-all ${
+                  className={`flex items-center justify-between gap-3 p-3 border transition-colors ${
                     selected
-                      ? 'bg-indigo-600/20 border border-indigo-500/40 text-white'
-                      : 'hover:bg-slate-800/50 text-slate-300 border border-transparent'
+                      ? 'bg-console-lime/[0.07] border-console-lime/40 text-white'
+                      : 'hover:bg-slate-800/50 text-slate-300 border-transparent'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
+                      className={`w-9 h-9 flex items-center justify-center shrink-0 border ${
                         selected
-                          ? 'bg-indigo-600 text-white border-indigo-400'
-                          : 'bg-slate-950 text-indigo-400 border-slate-800'
+                          ? 'bg-console-lime text-console-bg border-console-lime'
+                          : 'bg-console-bg text-console-lime border-console-line'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -246,7 +246,7 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
                   </div>
 
                   <CornerDownLeft
-                    className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-indigo-400 opacity-100' : 'opacity-0'}`}
+                    className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-console-lime opacity-100' : 'opacity-0'}`}
                     aria-hidden="true"
                   />
                 </Link>

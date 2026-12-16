@@ -145,7 +145,7 @@ export default function DashboardPage() {
           aria-label="Overall protocol mastery"
         >
           <div
-            className="h-full bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400 transition-all duration-500"
+            className="h-full bg-gradient-to-r from-console-lime via-console-cyan to-emerald-400 transition-all duration-500"
             style={{ width: `${progressPercent}%` }}
           />
         </div>
@@ -190,7 +190,7 @@ export default function DashboardPage() {
 
                 <div className="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-indigo-500 transition-all duration-300"
+                    className="h-full bg-console-lime transition-all duration-300"
                     style={{ width: `${pathPercent}%` }}
                   />
                 </div>

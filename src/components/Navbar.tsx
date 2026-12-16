@@ -21,17 +21,17 @@ import {
 const SearchModal = dynamic(() => import('./SearchModal'), { ssr: false });
 
 const NAV_ITEMS = [
-  { href: '/start', label: 'Start', icon: Compass, color: 'text-emerald-400' },
-  { href: '/#protocols', label: 'Protocols', icon: BookOpen, color: 'text-indigo-400' },
-  { href: '/layers', label: 'Layers', icon: Layers, color: 'text-purple-400' },
-  { href: '/compare', label: 'Compare', icon: ArrowLeftRight, color: 'text-cyan-400' },
-  { href: '/attacks', label: 'Attacks', icon: ShieldAlert, color: 'text-rose-400' },
-  { href: '/quiz', label: 'Quizzes', icon: Brain, color: 'text-amber-400' },
-  { href: '/dashboard', label: 'Dashboard', icon: Award, color: 'text-emerald-400' },
+  { href: '/start', label: 'Start', icon: Compass },
+  { href: '/#protocols', label: 'Protocols', icon: BookOpen },
+  { href: '/layers', label: 'Layers', icon: Layers },
+  { href: '/compare', label: 'Compare', icon: ArrowLeftRight },
+  { href: '/attacks', label: 'Attacks', icon: ShieldAlert },
+  { href: '/quiz', label: 'Quizzes', icon: Brain },
+  { href: '/dashboard', label: 'Dashboard', icon: Award },
 ];
 
 const MOBILE_ONLY_ITEMS = [
-  { href: '/record', label: 'My record', icon: ScrollText, color: 'text-cyan-400' },
+  { href: '/record', label: 'My record', icon: ScrollText },
 ];
 
 export default function Navbar({ attackCount }: { attackCount: number }) {
@@ -81,28 +81,23 @@ export default function Navbar({ attackCount }: { attackCount: number }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 group" aria-label="ProtoStack home">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-cyan-400 p-[1px] shadow-lg shadow-indigo-500/20 group-hover:shadow-indigo-500/40 transition-all">
-              <div className="w-full h-full bg-slate-950 rounded-xl flex items-center justify-center">
-                <Layers className="w-5 h-5 text-indigo-400 group-hover:scale-110 transition-transform" aria-hidden="true" />
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">
-                  ProtoStack
-                </span>
-                <span className="text-[10px] uppercase font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                  v0.1
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400">Interactive Protocol Visualizer</p>
-            </div>
+      <header className="sticky top-0 z-40 w-full border-b border-console-line bg-console-bg/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-[1500px] items-center gap-3 px-4 sm:px-6 lg:gap-5 lg:px-8">
+          <Link href="/" className="group flex min-w-0 shrink-0 items-center gap-3" aria-label="ProtoStack home">
+            <span className="grid h-9 w-9 place-items-center border border-console-strong bg-console-raised text-console-lime transition-colors group-hover:border-console-lime/50">
+              <Layers className="h-[18px] w-[18px]" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-[17px] font-bold leading-none tracking-[-0.02em] text-console-text">
+                ProtoStack
+              </span>
+              <span className="mt-1 block font-mono text-[8px] uppercase leading-none tracking-[0.16em] text-console-dim">
+                Network protocol lab
+              </span>
+            </span>
           </Link>
 
-          <nav aria-label="Primary" className="hidden lg:flex items-center gap-0.5 text-[13px] font-medium text-slate-300">
+          <nav aria-label="Primary" className="hidden min-w-0 flex-1 items-center min-[1180px]:flex">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
@@ -111,48 +106,65 @@ export default function Navbar({ attackCount }: { attackCount: number }) {
                   key={item.href}
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
-                  className={`px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap ${
-                    active ? 'bg-slate-800/80 text-white' : 'hover:text-white hover:bg-slate-800/60'
+                  className={`relative flex h-16 items-center gap-1.5 whitespace-nowrap px-2.5 text-[12.5px] font-medium transition-colors xl:px-3 ${
+                    active ? 'text-console-text' : 'text-console-muted hover:text-console-text'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${item.color}`} aria-hidden="true" />
-                  <span className="relative inline-flex items-center gap-1.5">
-                    {item.label}
-                    {item.href === '/attacks' && (
-                      <span className="text-[9px] font-mono px-1 rounded bg-slate-800 border border-slate-700 text-slate-300">
-                        {attackCount}
-                      </span>
-                    )}
-                  </span>
+                  {active && (
+                    <span className="absolute inset-x-2 bottom-0 h-px bg-console-lime" aria-hidden="true" />
+                  )}
+                  <Icon
+                    className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-console-lime' : 'text-console-dim'}`}
+                    aria-hidden="true"
+                  />
+                  <span>{item.label}</span>
+                  {item.href === '/attacks' && (
+                    <span className="ml-0.5 border border-console-line bg-console-panel px-1 font-mono text-[9px] leading-4 text-console-muted">
+                      {attackCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={openSearch}
-              className="text-xs font-mono px-2.5 sm:px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800/50 flex items-center gap-2 transition-all cursor-pointer shadow-sm min-h-[40px]"
+              className="flex min-h-[38px] items-center gap-2 border border-console-line bg-console-panel px-2.5 font-mono text-[11px] text-console-muted transition-colors hover:border-console-strong hover:text-console-text"
               title="Search lessons, glossary, attacks and reference (Ctrl+K)"
               aria-label="Search all learning content"
             >
-              <Search className="w-3.5 h-3.5 text-indigo-400" aria-hidden="true" />
-              <span className="hidden xl:inline">Search everything...</span>
-              <kbd className="hidden md:inline text-[10px] bg-slate-800 border border-slate-700 px-1.5 py-0.5 rounded text-slate-400">
+              <Search className="h-3.5 w-3.5 text-console-lime" aria-hidden="true" />
+              <span className="hidden min-[1400px]:inline">Search everything</span>
+              <kbd className="hidden border border-console-line bg-console-raised px-1.5 py-0.5 text-[9px] text-console-dim md:inline">
                 Ctrl K
               </kbd>
             </button>
 
+            <Link
+              href="/record"
+              aria-current={isActive('/record') ? 'page' : undefined}
+              className={`hidden min-h-[38px] items-center gap-2 border px-3 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors min-[1400px]:inline-flex ${
+                isActive('/record')
+                  ? 'border-console-lime/40 text-console-lime'
+                  : 'border-console-strong text-console-text hover:border-console-lime/50 hover:text-console-lime'
+              }`}
+            >
+              <ScrollText className="h-3.5 w-3.5" aria-hidden="true" />
+              My record
+            </Link>
+
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen((previous) => !previous)}
-              className="lg:hidden p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 transition-colors min-h-[40px] min-w-[40px] flex items-center justify-center"
+              className="flex min-h-[40px] min-w-[40px] items-center justify-center border border-console-line bg-console-panel p-2.5 text-console-muted transition-colors hover:border-console-strong hover:text-console-text min-[1180px]:hidden"
               aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={isMobileMenuOpen}
               aria-controls="mobile-navigation"
             >
-              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
@@ -161,10 +173,11 @@ export default function Navbar({ attackCount }: { attackCount: number }) {
           <nav
             id="mobile-navigation"
             aria-label="Mobile"
-            className="lg:hidden border-t border-slate-800 bg-slate-950/95 px-4 py-3 max-h-[calc(100dvh-4rem)] overflow-y-auto"
+            className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-console-line bg-console-bg px-4 py-4 min-[1180px]:hidden"
           >
-            <ul className="grid grid-cols-2 gap-1.5">
-              {NAV_ITEMS.map((item) => {
+            <p className="mb-2 font-mono text-[9px] uppercase tracking-[0.16em] text-console-dim">Navigation</p>
+            <ul className="grid grid-cols-2 gap-1">
+              {[...NAV_ITEMS, ...MOBILE_ONLY_ITEMS].map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.href);
                 return (
@@ -173,38 +186,20 @@ export default function Navbar({ attackCount }: { attackCount: number }) {
                       href={item.href}
                       onClick={() => setIsMobileMenuOpen(false)}
                       aria-current={active ? 'page' : undefined}
-                      className={`flex items-center gap-2.5 px-3 py-3 rounded-lg text-sm transition-colors min-h-[44px] ${
-                        active ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+                      className={`flex min-h-[46px] items-center gap-2.5 border px-3 py-3 text-sm transition-colors ${
+                        active
+                          ? 'border-console-lime/30 bg-console-lime/[0.06] text-console-text'
+                          : 'border-console-line bg-console-panel text-console-muted hover:text-console-text'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 shrink-0 ${item.color}`} aria-hidden="true" />
-                      <span className="relative inline-flex items-center gap-1.5 min-w-0">
-                        <span className="truncate">{item.label}</span>
-                        {item.href === '/attacks' && (
-                          <span className="text-[9px] font-mono px-1 rounded bg-slate-800 border border-slate-700 text-slate-300">
-                            {attackCount}
-                          </span>
-                        )}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-              {MOBILE_ONLY_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = isActive(item.href);
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      aria-current={active ? 'page' : undefined}
-                      className={`flex items-center gap-2.5 px-3 py-3 rounded-lg text-sm transition-colors min-h-[44px] ${
-                        active ? 'bg-slate-800 text-white' : 'text-slate-300 hover:bg-slate-900 hover:text-white'
-                      }`}
-                    >
-                      <Icon className={`w-4 h-4 shrink-0 ${item.color}`} aria-hidden="true" />
-                      <span className="truncate">{item.label}</span>
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${active ? 'text-console-lime' : 'text-console-dim'}`}
+                        aria-hidden="true"
+                      />
+                      <span className="min-w-0 truncate">{item.label}</span>
+                      {item.href === '/attacks' && (
+                        <span className="ml-auto font-mono text-[9px] text-console-dim">{attackCount}</span>
+                      )}
                     </Link>
                   </li>
                 );

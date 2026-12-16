@@ -71,7 +71,7 @@ export default function CurriculumBoard({ modules }: { modules: BoardModule[] })
           aria-label="Lessons marked learned"
         >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all"
+            className="h-full rounded-full bg-gradient-to-r from-console-lime to-console-cyan transition-all"
             style={{ width: `${percent}%` }}
           />
         </div>

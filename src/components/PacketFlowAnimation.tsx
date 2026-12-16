@@ -90,8 +90,8 @@ export default function PacketFlowAnimation({
                   ? 'w-1/2 bg-emerald-500/40'
                   : state === 'running'
                     ? isTargetSender
-                      ? 'w-full bg-gradient-to-l from-indigo-500 to-rose-500'
-                      : 'w-full bg-gradient-to-r from-rose-500 to-indigo-500'
+                      ? 'w-full bg-gradient-to-l from-console-cyan to-rose-500'
+                      : 'w-full bg-gradient-to-r from-rose-500 to-console-cyan'
                     : 'w-1/4 bg-slate-700'
               }`}
             />

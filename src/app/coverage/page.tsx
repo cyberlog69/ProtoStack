@@ -151,7 +151,7 @@ export default function CoveragePage() {
                 <p className="text-sm text-slate-300 leading-relaxed">{tier.description}</p>
 
                 <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden" aria-hidden="true">
-                  <div className="h-full rounded-full bg-indigo-500" style={{ width: `${percent}%` }} />
+                  <div className="h-full rounded-full bg-console-lime" style={{ width: `${percent}%` }} />
                 </div>
               </div>
             );

@@ -358,7 +358,7 @@ export default function InteractiveVisualizer({ protocol }: { protocol: Protocol
                 aria-pressed={speed === value}
                 aria-label={`Playback speed ${value}x`}
                 className={`px-2 py-1.5 rounded text-[10px] font-bold transition-colors ${
-                  speed === value ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'
+                  speed === value ? 'bg-console-lime text-console-bg' : 'text-slate-400 hover:text-white'
                 }`}
                 title={`Speed ${value}x`}
               >
@@ -382,7 +382,7 @@ export default function InteractiveVisualizer({ protocol }: { protocol: Protocol
             type="button"
             onClick={handlePlayToggle}
             aria-label={isPlaying ? 'Pause animation' : 'Play animation'}
-            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-md shadow-indigo-600/30 min-h-[40px]"
+            className="px-4 py-2 rounded-lg bg-console-lime hover:bg-lime-300 text-console-bg text-xs font-bold flex items-center gap-1.5 transition-colors min-h-[40px]"
           >
             {isPlaying ? (
               <>
@@ -428,7 +428,7 @@ export default function InteractiveVisualizer({ protocol }: { protocol: Protocol
           <div className="relative h-[44px]" aria-hidden="true">
             <div className="absolute left-0 right-0 top-[22px] h-px bg-slate-800" />
             <div
-              className="absolute top-[20px] h-1.5 rounded-full bg-gradient-to-r from-indigo-500 via-cyan-400 to-indigo-500 shadow-lg shadow-cyan-500/40 transition-all duration-300"
+              className="absolute top-[20px] h-1.5 rounded-full bg-gradient-to-r from-console-lime via-console-cyan to-console-lime shadow-lg shadow-cyan-500/20 transition-all duration-300"
               style={{
                 left: `${Math.min(sourceX, targetX)}%`,
                 width: `${Math.abs(targetX - sourceX)}%`,
@@ -453,7 +453,7 @@ export default function InteractiveVisualizer({ protocol }: { protocol: Protocol
             }}
           >
             <div className="flex flex-col items-center">
-              <div className="px-2.5 py-1 rounded-full bg-gradient-to-r from-cyan-400 via-indigo-500 to-purple-500 text-white font-mono text-[10px] font-black shadow-xl shadow-cyan-500/40 flex items-center gap-1.5 border border-white/40 whitespace-nowrap max-w-[110px] sm:max-w-[150px]">
+              <div className="px-2.5 py-1 rounded-full bg-gradient-to-r from-console-cyan via-console-lime to-console-amber text-console-bg font-mono text-[10px] font-bold shadow-xl shadow-cyan-500/20 flex items-center gap-1.5 border border-console-bg/20 whitespace-nowrap max-w-[110px] sm:max-w-[150px]">
                 <Zap className="w-3 h-3 text-yellow-300 fill-current shrink-0" aria-hidden="true" />
                 <span className="truncate">{packetType}</span>
               </div>

@@ -1,100 +1,114 @@
 import React from 'react';
 import Link from 'next/link';
 import { PROTOCOLS } from '@/data/protocols';
-import { Layers, Cpu, Network, Terminal, ArrowLeftRight, Brain, Award, BookOpen, Compass, Library, BookMarked, FileText, Map as MapIcon, ShieldAlert, ScrollText } from 'lucide-react';
+import { Layers } from 'lucide-react';
 
-const EXPLORE_LINKS = [
-  { href: '/start', label: 'Start Here Path', icon: Compass },
-  { href: '/layers', label: 'OSI & TCP/IP Layers', icon: Layers },
-  { href: '/compare', label: 'Protocol Comparison', icon: ArrowLeftRight },
-  { href: '/coverage', label: 'Coverage & Scope', icon: MapIcon },
-  { href: '/attacks', label: 'Attack Library', icon: ShieldAlert },
-  { href: '/reference', label: 'Reference Registry', icon: Library },
-  { href: '/glossary', label: 'Glossary', icon: BookMarked },
-  { href: '/standards', label: 'How to Read an RFC', icon: FileText },
-  { href: '/quiz', label: 'Knowledge Arena', icon: Brain },
-  { href: '/dashboard', label: 'Learning Dashboard', icon: Award },
-  { href: '/record', label: 'Learning Record', icon: ScrollText },
+const LEARN_LINKS = [
+  { href: '/start', label: 'Start here path' },
+  { href: '/layers', label: 'OSI & TCP/IP layers' },
+  { href: '/compare', label: 'Protocol comparison' },
+  { href: '/quiz', label: 'Knowledge quizzes' },
+  { href: '/dashboard', label: 'Learning dashboard' },
+  { href: '/record', label: 'Learning record' },
 ];
+
+const REFERENCE_LINKS = [
+  { href: '/attacks', label: 'Attack library' },
+  { href: '/reference', label: 'Reference registry' },
+  { href: '/glossary', label: 'Glossary' },
+  { href: '/standards', label: 'How to read an RFC' },
+  { href: '/coverage', label: 'Coverage & scope' },
+];
+
+const CORE_LINKS = [
+  { href: '/protocols/dns', label: 'DNS' },
+  { href: '/protocols/tcp', label: 'TCP' },
+  { href: '/protocols/arp', label: 'ARP' },
+  { href: '/protocols/http', label: 'HTTP / HTTPS' },
+  { href: '/protocols/mqtt', label: 'MQTT' },
+  { href: '/protocols/coap', label: 'CoAP' },
+  { href: '/protocols/websocket', label: 'WebSocket' },
+  { href: '/protocols/tls', label: 'TLS 1.3' },
+];
+
+function FooterColumn({
+  title,
+  links,
+}: {
+  title: string;
+  links: { href: string; label: string }[];
+}) {
+  return (
+    <div>
+      <h2 className="mb-3 font-mono text-[9px] uppercase tracking-[0.16em] text-console-dim">{title}</h2>
+      <ul className="space-y-2">
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link
+              href={link.href}
+              className="text-xs text-console-muted transition-colors hover:text-console-lime"
+            >
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export default function Footer() {
   return (
-    <footer className="border-t border-slate-800/80 bg-slate-950/60 mt-24">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 mb-12">
-          <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
-                <Layers className="w-4 h-4 text-white" aria-hidden="true" />
-              </div>
-              <span className="font-bold text-white text-base">ProtoStack</span>
-            </div>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Free, open-source interactive platform for computer networking, internet, and IoT protocols. No account,
-              no ads, no tracking. Live resolvers and local simulations are labelled honestly; fabricated responses are
-              never used.
+    <footer className="mt-20 border-t border-console-line bg-[#070b10]">
+      <div className="mx-auto max-w-[1500px] px-4 py-12 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
+          <div className="max-w-sm space-y-4">
+            <Link href="/" className="flex items-center gap-2.5" aria-label="ProtoStack home">
+              <span className="grid h-8 w-8 place-items-center border border-console-strong bg-console-raised text-console-lime">
+                <Layers className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="text-base font-bold tracking-[-0.02em] text-console-text">ProtoStack</span>
+            </Link>
+            <p className="text-xs leading-relaxed text-console-muted">
+              A free, open-source field guide to the protocols behind the internet. Every sandbox is labelled live or
+              simulated, and nothing is fabricated to look real.
             </p>
-            <p className="text-[11px] text-slate-400 font-mono">
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-console-dim">
               MIT licensed · progress stays in your browser
             </p>
           </div>
 
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300 mb-3 flex items-center gap-1.5">
-              <Network className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" />
-              Core Protocols
-            </h2>
-            <ul className="space-y-2 text-xs text-slate-400">
-              <li><Link href="/protocols/dns" className="hover:text-indigo-400">DNS</Link></li>
-              <li><Link href="/protocols/tcp" className="hover:text-indigo-400">TCP</Link></li>
-              <li><Link href="/protocols/arp" className="hover:text-indigo-400">ARP</Link></li>
-              <li><Link href="/protocols/http" className="hover:text-indigo-400">HTTP / HTTPS</Link></li>
-            </ul>
-          </div>
+          <FooterColumn title="Learn" links={LEARN_LINKS} />
+          <FooterColumn title="Reference" links={REFERENCE_LINKS} />
 
           <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300 mb-3 flex items-center gap-1.5">
-              <Cpu className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-              IoT &amp; Web
+            <h2 className="mb-3 font-mono text-[9px] uppercase tracking-[0.16em] text-console-dim">
+              Core protocols
             </h2>
-            <ul className="space-y-2 text-xs text-slate-400">
-              <li><Link href="/protocols/mqtt" className="hover:text-indigo-400">MQTT</Link></li>
-              <li><Link href="/protocols/coap" className="hover:text-indigo-400">CoAP</Link></li>
-              <li><Link href="/protocols/websocket" className="hover:text-indigo-400">WebSocket</Link></li>
-              <li><Link href="/protocols/tls" className="hover:text-indigo-400">TLS 1.3</Link></li>
+            <ul className="flex flex-wrap gap-1.5">
+              {CORE_LINKS.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className="inline-block border border-console-line bg-console-panel px-2 py-1 font-mono text-[10px] text-console-muted transition-colors hover:border-console-lime/40 hover:text-console-lime"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
-          </div>
-
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300 mb-3 flex items-center gap-1.5">
-              <Terminal className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-              Explore
-            </h2>
-            <ul className="space-y-2 text-xs text-slate-400">
-              {EXPLORE_LINKS.map((link) => {
-                const Icon = link.icon;
-                return (
-                  <li key={link.href}>
-                    <Link href={link.href} className="hover:text-indigo-400 flex items-center gap-1.5">
-                      <Icon className="w-3 h-3" aria-hidden="true" />
-                      {link.label}
-                    </Link>
-                  </li>
-                );
-              })}
-              <li>
-                <Link href="/#protocols" className="hover:text-indigo-400 flex items-center gap-1.5">
-                  <BookOpen className="w-3 h-3" aria-hidden="true" />
-                  All {PROTOCOLS.length} Protocols
-                </Link>
-              </li>
-            </ul>
+            <Link
+              href="/#protocols"
+              className="mt-3 inline-block font-mono text-[10px] uppercase tracking-[0.1em] text-console-lime hover:text-lime-300"
+            >
+              All {PROTOCOLS.length} lessons →
+            </Link>
           </div>
         </div>
 
-        <div className="pt-8 border-t border-slate-800/60 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
-          <p>© {new Date().getFullYear()} ProtoStack. Free forever, with no account required.</p>
-          <p>Built with Next.js, Tailwind CSS &amp; TypeScript</p>
+        <div className="mt-10 flex flex-col gap-3 border-t border-console-line pt-5 font-mono text-[10px] uppercase tracking-[0.1em] text-console-dim sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} ProtoStack · built with Next.js &amp; Tailwind</p>
+          <p>No account · no ads · no tracking</p>
         </div>
       </div>
     </footer>

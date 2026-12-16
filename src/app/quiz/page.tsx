@@ -224,7 +224,7 @@ export default function QuizArenaPage() {
             aria-label="Quiz progress"
           >
             <div
-              className="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-300"
+              className="h-full bg-gradient-to-r from-console-lime to-console-cyan transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
