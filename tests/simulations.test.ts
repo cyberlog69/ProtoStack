@@ -15,6 +15,12 @@ import {
   validateSubscriptionFilter,
 } from '../src/lib/mqtt.ts';
 import { calculateSubnet, ipv4ToUint32, prefixToMask } from '../src/lib/subnet.ts';
+import {
+  fieldForOffset,
+  parseIpv4Header,
+  parseUdpDatagram,
+  verifyInternetChecksum,
+} from '../src/lib/header-fields.ts';
 
 test('parses only strict dotted-decimal IPv4 addresses', () => {
   assert.deepEqual(Array.from(parseIpv4Address('192.0.2.10') ?? []), [192, 0, 2, 10]);
@@ -373,4 +379,147 @@ test('subnet calculator handles /31, /32, host bits in network address and bad i
   assert.equal(ipv4ToUint32(Uint8Array.from([255, 255, 255, 255])), 0xffffffff);
   assert.equal(prefixToMask(0), 0);
   assert.equal(prefixToMask(24), 0xffffff00);
+});
+
+test('IPv4 field inspector decodes every field from the shown bytes', () => {
+  const built = buildIpv4Header({
+    source: '192.0.2.10',
+    destination: '198.51.100.20',
+    protocol: 6,
+    ttl: 64,
+    dscp: 10,
+    ecn: 2,
+    identification: 0x1234,
+    dontFragment: true,
+    payloadLength: 40,
+  });
+  assert.equal(built.ok, true);
+  if (!built.ok) return;
+
+  const parsed = parseIpv4Header(built.bytes);
+  assert.ok(parsed);
+  if (!parsed) return;
+
+  assert.equal(parsed.version, 4);
+  assert.equal(parsed.ihl, 5);
+  assert.equal(parsed.headerLength, 20);
+  assert.equal(parsed.dscp, 10);
+  assert.equal(parsed.ecn, 2);
+  assert.equal(parsed.totalLength, 60);
+  assert.equal(parsed.identification, 0x1234);
+  assert.equal(parsed.dontFragment, true);
+  assert.equal(parsed.moreFragments, false);
+  assert.equal(parsed.fragmentOffset, 0);
+  assert.equal(parsed.ttl, 64);
+  assert.equal(parsed.protocol, 6);
+  assert.equal(parsed.checksum, built.checksum);
+  assert.equal(parsed.checksumValid, true);
+  assert.equal(parsed.source, '192.0.2.10');
+  assert.equal(parsed.destination, '198.51.100.20');
+  assert.equal(parsed.fields.length, 10);
+
+  // Fields tile the 20-byte header exactly once, in offset order.
+  let cursor = 0;
+  for (const field of parsed.fields) {
+    assert.equal(field.start, cursor, `${field.id} should start at byte ${cursor}`);
+    assert.ok(field.end >= field.start, `${field.id} has an invalid range`);
+    cursor = field.end + 1;
+  }
+  assert.equal(cursor, 20);
+
+  assert.equal(fieldForOffset(parsed.fields, 0)?.id, 'version-ihl');
+  assert.equal(fieldForOffset(parsed.fields, 8)?.id, 'ttl');
+  assert.equal(fieldForOffset(parsed.fields, 11)?.id, 'checksum');
+  assert.equal(fieldForOffset(parsed.fields, 17)?.id, 'destination');
+  assert.equal(fieldForOffset(parsed.fields, 20), undefined);
+});
+
+test('one flipped TTL bit fails checksum verification', () => {
+  const built = buildIpv4Header({
+    source: '192.0.2.10',
+    destination: '198.51.100.20',
+    protocol: 17,
+    ttl: 64,
+    payloadLength: 12,
+  });
+  assert.equal(built.ok, true);
+  if (!built.ok) return;
+
+  assert.equal(verifyInternetChecksum(built.bytes), true);
+
+  const corrupted = Uint8Array.from(built.bytes);
+  corrupted[8] = corrupted[8] ^ 0x01;
+
+  assert.equal(verifyInternetChecksum(corrupted), false);
+  const parsed = parseIpv4Header(corrupted);
+  assert.ok(parsed);
+  assert.equal(parsed?.ttl, 65);
+  assert.equal(parsed?.checksumValid, false);
+  assert.equal(parsed?.checksum, built.checksum);
+});
+
+test('IPv4 field inspector refuses buffers that are not IPv4 headers', () => {
+  assert.equal(parseIpv4Header(new Uint8Array(19)), null);
+  const ipv6 = new Uint8Array(20);
+  ipv6[0] = 0x60;
+  assert.equal(parseIpv4Header(ipv6), null);
+
+  const badIhl = new Uint8Array(20);
+  badIhl[0] = 0x43; // version 4, IHL 3 → 12-byte header, below the minimum
+  assert.equal(parseIpv4Header(badIhl), null);
+});
+
+test('UDP field inspector maps the header and payload range', () => {
+  const built = buildUdpDatagram({
+    sourceIp: '192.0.2.10',
+    destinationIp: '198.51.100.20',
+    sourcePort: 53000,
+    destinationPort: 53,
+    payload: 'café',
+  });
+  assert.equal(built.ok, true);
+  if (!built.ok) return;
+
+  const parsed = parseUdpDatagram(built.bytes);
+  assert.ok(parsed);
+  if (!parsed) return;
+
+  assert.equal(parsed.sourcePort, 53000);
+  assert.equal(parsed.destinationPort, 53);
+  assert.equal(parsed.length, 13);
+  assert.equal(parsed.checksum, built.checksum);
+  assert.equal(parsed.payloadLength, 5);
+
+  const payloadField = parsed.fields.find((field) => field.id === 'udp-payload');
+  assert.deepEqual([payloadField?.start, payloadField?.end, payloadField?.value], [8, 12, '5 B']);
+  assert.equal(fieldForOffset(parsed.fields, 7)?.id, 'udp-checksum');
+  assert.equal(fieldForOffset(parsed.fields, 8)?.id, 'udp-payload');
+
+  const empty = buildUdpDatagram({
+    sourceIp: '192.0.2.10',
+    destinationIp: '198.51.100.20',
+    sourcePort: 53000,
+    destinationPort: 53,
+    payload: '',
+  });
+  assert.equal(empty.ok, true);
+  if (!empty.ok) return;
+  const emptyParsed = parseUdpDatagram(empty.bytes);
+  const emptyPayload = emptyParsed?.fields.find((field) => field.id === 'udp-payload');
+  assert.equal(emptyParsed?.payloadLength, 0);
+  assert.equal(emptyPayload?.end, emptyPayload ? emptyPayload.start - 1 : 0);
+  assert.equal(parseUdpDatagram(new Uint8Array(7)), null);
+
+  const noChecksum = buildUdpDatagram({
+    sourceIp: '192.0.2.10',
+    destinationIp: '198.51.100.20',
+    sourcePort: 53000,
+    destinationPort: 53,
+    payload: 'hello',
+    checksumEnabled: false,
+  });
+  assert.equal(noChecksum.ok, true);
+  if (!noChecksum.ok) return;
+  const noChecksumParsed = parseUdpDatagram(noChecksum.bytes);
+  assert.equal(noChecksumParsed?.fields.find((field) => field.id === 'udp-checksum')?.value, '0x0000 (not computed)');
 });

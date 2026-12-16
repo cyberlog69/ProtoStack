@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, Binary, Network, Calculator, ArrowRight } from 'lucide-react';
-import { hexDump } from '@/lib/hex';
+import { Binary, Network, Calculator, ArrowRight } from 'lucide-react';
 import { buildIpv4Header, buildUdpDatagram } from '@/lib/packets';
+import { parseIpv4Header, parseUdpDatagram } from '@/lib/header-fields';
 import { calculateSubnet } from '@/lib/subnet';
+import AnnotatedHex from './AnnotatedHex';
 
 type Tab = 'ipv4' | 'udp' | 'subnet';
 
@@ -15,12 +16,6 @@ const PROTOCOL_NUMBERS = [
   { value: 47, label: '47 · GRE' },
 ];
 
-function toHex(bytes: Uint8Array): string {
-  return Array.from(bytes)
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join(' ');
-}
-
 function ErrorList({ errors }: { errors: string[] }) {
   if (errors.length === 0) return null;
   return (
@@ -29,60 +24,6 @@ function ErrorList({ errors }: { errors: string[] }) {
         <li key={error}>{error}</li>
       ))}
     </ul>
-  );
-}
-
-function ByteOutput({ bytes, label }: { bytes: Uint8Array; label: string }) {
-  const [copied, setCopied] = useState(false);
-  const lines = hexDump(bytes, 128);
-  const hexText = `${label}\n${toHex(bytes)}`;
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(hexText);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setCopied(false);
-    }
-  };
-
-  return (
-    <div className="border border-console-line bg-console-bg">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-console-line px-3 py-2 font-mono text-[10px] uppercase tracking-[0.08em] text-console-dim">
-        <span className="inline-flex items-center gap-1.5">
-          <Binary className="h-3 w-3 text-console-lime" aria-hidden="true" />
-          Computed bytes · {bytes.length} B
-        </span>
-        <button
-          type="button"
-          onClick={() => void handleCopy()}
-          className="inline-flex min-h-[28px] items-center gap-1 border border-console-line bg-console-panel px-2 py-1 text-[10px] text-console-muted transition-colors hover:border-console-strong hover:text-console-lime"
-        >
-          {copied ? (
-            <Check className="h-3 w-3 text-console-lime" aria-hidden="true" />
-          ) : (
-            <Copy className="h-3 w-3" aria-hidden="true" />
-          )}
-          {copied ? 'Copied' : 'Copy hex'}
-        </button>
-      </div>
-      <div className="overflow-x-auto p-3 font-mono text-[10px] leading-relaxed text-console-muted">
-        {lines.map((line) => (
-          <div key={line.offset} className="whitespace-pre">
-            <span className="text-console-lime">{line.offset}</span>
-            {'  '}
-            {line.hex}
-            {'  '}
-            <span className="text-console-dim">{line.ascii}</span>
-          </div>
-        ))}
-      </div>
-      <p className="border-t border-console-line px-3 py-2 text-[10px] leading-relaxed text-console-dim">
-        Built locally from your inputs in the browser. Nothing is transmitted; the header is constructed
-        byte-for-byte for the fields shown.
-      </p>
-    </div>
   );
 }
 
@@ -126,6 +67,7 @@ function Ipv4Lab() {
   const [moreFragments, setMoreFragments] = useState(false);
   const [fragmentOffset, setFragmentOffset] = useState(0);
   const [payloadLength, setPayloadLength] = useState(40);
+  const [tampered, setTampered] = useState(false);
 
   const result = useMemo(
     () =>
@@ -144,6 +86,18 @@ function Ipv4Lab() {
       }),
     [source, destination, protocol, ttl, dscp, ecn, identification, dontFragment, moreFragments, fragmentOffset, payloadLength],
   );
+
+  // The tamper switch flips the low bit of the TTL byte without touching the
+  // checksum, so the verification result is computed from the shown bytes.
+  const displayBytes = useMemo(() => {
+    if (!result.ok) return null;
+    if (!tampered) return result.bytes;
+    const copy = Uint8Array.from(result.bytes);
+    copy[8] = copy[8] ^ 0x01;
+    return copy;
+  }, [result, tampered]);
+
+  const parsed = useMemo(() => (displayBytes ? parseIpv4Header(displayBytes) : null), [displayBytes]);
 
   return (
     <div className="space-y-4">
@@ -196,15 +150,17 @@ function Ipv4Lab() {
         <span className="font-mono text-[10px] text-console-dim">Total length = 20 B header + payload</span>
       </fieldset>
 
-      {result.ok ? (
+      {!result.ok ? (
+        <ErrorList errors={result.errors} />
+      ) : displayBytes && parsed ? (
         <div className="grid gap-4 lg:grid-cols-[0.85fr_1.15fr]">
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               {[
-                ['Header checksum', `0x${result.checksum.toString(16).padStart(4, '0')}`],
-                ['Total length', `${result.totalLength} B`],
-                ['Version / IHL', `4 / 5 (20 B)`],
-                ['Flags + offset', `0x${(((dontFragment ? 0x4000 : 0) | (moreFragments ? 0x2000 : 0) | (fragmentOffset & 0x1fff)) & 0xffff).toString(16).padStart(4, '0')}`],
+                ['Header checksum', `0x${parsed.checksum.toString(16).padStart(4, '0')}`],
+                ['Total length', `${parsed.totalLength} B`],
+                ['Version / IHL', `${parsed.version} / ${parsed.ihl} (${parsed.headerLength} B)`],
+                ['TTL', `${parsed.ttl}`],
               ].map(([label, value]) => (
                 <div key={label} className="border border-console-line bg-console-bg px-3 py-2">
                   <span className="block font-mono text-[9px] uppercase tracking-[0.1em] text-console-dim">{label}</span>
@@ -212,16 +168,49 @@ function Ipv4Lab() {
                 </div>
               ))}
             </div>
+
+            <div className="space-y-2 border border-console-line bg-console-bg p-3">
+              <label htmlFor="ipv4-tamper" className="flex items-start gap-2 font-mono text-[11px] text-console-muted">
+                <input
+                  id="ipv4-tamper"
+                  type="checkbox"
+                  checked={tampered}
+                  onChange={(event) => setTampered(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#b8f36b]"
+                />
+                <span>Flip one bit in the TTL byte, leaving the checksum untouched</span>
+              </label>
+              <p
+                role="status"
+                className={`font-mono text-[11px] leading-relaxed ${
+                  parsed.checksumValid ? 'text-console-lime' : 'text-console-rose'
+                }`}
+              >
+                {parsed.checksumValid
+                  ? 'Verifies: the one\u2019s-complement sum over these 20 bytes is 0x0000, so the header is accepted.'
+                  : 'Fails: the sum over these 20 bytes is not zero, so a receiver discards the header.'}
+              </p>
+              {tampered && (
+                <p className="text-[10px] leading-relaxed text-console-dim">
+                  TTL now decodes to {parsed.ttl}. The checksum field still holds the value computed for TTL{' '}
+                  {ttl}; that mismatch is exactly what a one-bit transmission error looks like to a receiver.
+                </p>
+              )}
+            </div>
+
             <p className="border border-console-line bg-console-bg p-3 text-[11px] leading-relaxed text-console-muted">
               The checksum is the RFC 1071 one&apos;s-complement sum of the 20-byte header with the checksum field
               zeroed. Recomputing it over the finished header yields zero. Change the TTL and watch the checksum move.
             </p>
           </div>
-          <ByteOutput bytes={result.bytes} label="IPv4 header (20 bytes)" />
+          <AnnotatedHex
+            bytes={displayBytes}
+            fields={parsed.fields}
+            label="IPv4 header"
+            footer="Built locally from your inputs in the browser. Nothing is transmitted; every field above is decoded from the bytes shown."
+          />
         </div>
-      ) : (
-        <ErrorList errors={result.errors} />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -246,6 +235,8 @@ function UdpLab() {
       }),
     [sourceIp, destinationIp, sourcePort, destinationPort, payload, checksumEnabled],
   );
+
+  const parsed = useMemo(() => (result.ok ? parseUdpDatagram(result.bytes) : null), [result]);
 
   return (
     <div className="space-y-4">
@@ -301,7 +292,14 @@ function UdpLab() {
               Multi-byte UTF-8 characters count as their encoded bytes.
             </p>
           </div>
-          <ByteOutput bytes={result.bytes} label="UDP datagram (header + payload)" />
+          {parsed && (
+            <AnnotatedHex
+              bytes={result.bytes}
+              fields={parsed.fields}
+              label="UDP datagram"
+              footer="Built locally from your inputs in the browser. Nothing is transmitted; the payload is the UTF-8 encoding of the text above."
+            />
+          )}
         </div>
       ) : (
         <ErrorList errors={result.errors} />

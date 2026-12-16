@@ -64,6 +64,20 @@ test('the library covers every attack category', () => {
   }
 });
 
+test('every attack category maps at least three distinct telemetry sources for triage', () => {
+  for (const category of ATTACK_CATEGORIES) {
+    assert.ok(category.telemetry.length >= 3, `${category.id} needs three telemetry sources`);
+    assert.equal(
+      new Set(category.telemetry).size,
+      category.telemetry.length,
+      `${category.id} repeats a telemetry source`,
+    );
+    for (const source of category.telemetry) {
+      assert.ok(source.length >= 8, `${category.id} has a vague telemetry source: ${source}`);
+    }
+  }
+});
+
 test('every scenario has a meaningful difficulty and a three-phase sequence', () => {
   const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
   const phases = ATTACK_PHASES.map((phase) => phase.id);

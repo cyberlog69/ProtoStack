@@ -5,7 +5,7 @@ import { FlaskConical, ShieldCheck } from 'lucide-react';
 export const metadata: Metadata = {
   title: 'Packet & Subnet Lab',
   description:
-    'Build IPv4 headers and UDP datagrams byte-for-byte, verify Internet checksums and work out IPv4 subnets locally in your browser.',
+    'Build IPv4 headers and UDP datagrams byte-for-byte, inspect each field against its bytes, verify Internet checksums, test a corrupted header and work out IPv4 subnets locally in your browser.',
   alternates: { canonical: '/labs' },
 };
 
@@ -22,7 +22,8 @@ export default function LabsPage() {
         </h1>
         <p className="max-w-3xl text-sm leading-relaxed text-console-muted">
           These tools compute real protocol bytes and addressing maths locally. They are not packet captures and do not
-          send anything: every checksum, length and mask below is derived from the values you type.
+          send anything: every checksum, length and mask below is derived from the values you type. Hover or focus a
+          field in the inspector to highlight the exact bytes that carry it.
         </p>
       </header>
 
@@ -40,7 +41,7 @@ export default function LabsPage() {
           },
           {
             title: 'Why check both ways',
-            body: 'Recompute the checksum over a finished header to see it verify to zero, then change one field such as TTL to watch the checksum change. That is exactly how receivers detect corruption.',
+            body: 'Recompute the checksum over a finished header to see it verify to zero, then use the tamper switch to flip one bit in the TTL without updating the checksum. Verification fails for exactly that reason on a real receiver.',
           },
         ].map((card) => (
           <div key={card.title} className="border border-console-line bg-console-panel p-4">

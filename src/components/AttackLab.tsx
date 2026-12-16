@@ -10,6 +10,7 @@ import KillChainBar from './KillChainBar';
 import PacketFlowAnimation, { type SimulationState } from './PacketFlowAnimation';
 import AttackFrameAnatomy from './AttackFrameAnatomy';
 import DefenderChallenge from './DefenderChallenge';
+import TriageWorkflow from './TriageWorkflow';
 import {
   ArrowRight,
   CheckCircle2,
@@ -438,6 +439,8 @@ export default function AttackLab({ protocolName, protocolSlug, attacks, distrac
             ))}
           </ul>
         </div>
+
+        <TriageWorkflow key={attack.id} attack={attack} />
 
         <AttackFrameAnatomy protocolSlug={protocolSlug} protocolName={protocolName} />
 
