@@ -1,7 +1,25 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Terminal, ArrowRight, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  RotateCcw,
+  Terminal,
+} from 'lucide-react';
+import {
+  buildTcpSession,
+  type TcpCondition,
+  type TcpConnectionState,
+} from '@/lib/tcp-session';
+
+const CLIENT_ENDPOINT = '192.0.2.104:54321';
+const SERVER_ENDPOINT = '198.51.100.34:80';
+const DEFAULT_PAYLOAD = 'GET / HTTP/1.1';
 
 function createIsn(): number {
   const range = 1_000_000;
@@ -25,179 +43,446 @@ function createIsn(): number {
   return Math.floor(Math.random() * range);
 }
 
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    Boolean(target.closest('input, textarea, select, button, a, summary, [contenteditable="true"]'))
+  );
+}
+
+function stateTone(state: TcpConnectionState): string {
+  if (state === 'ESTABLISHED') return 'border-console-lime/50 bg-console-lime/10 text-console-lime';
+  if (state === 'TIME_WAIT') return 'border-console-cyan/40 bg-console-cyan/10 text-console-cyan';
+  if (state === 'CLOSED' || state === 'LISTEN') {
+    return 'border-console-line bg-console-bg text-console-muted';
+  }
+  return 'border-console-amber/40 bg-console-amber/10 text-console-amber';
+}
+
+const CONDITION_LABELS: Record<TcpCondition, string> = {
+  clean: 'Clean path',
+  'drop-syn-ack': 'Drop first SYN-ACK (client retransmits SYN)',
+  'drop-data': 'Drop first data segment (client retransmits data)',
+};
+
 export default function TcpSandbox() {
   // Deterministic first render so the server and client markup match. Random
   // per-session ISNs are applied after hydration.
   const [clientSeq, setClientSeq] = useState(1000);
   const [serverSeq, setServerSeq] = useState(5000);
-  const [handshakeStep, setHandshakeStep] = useState<0 | 1 | 2 | 3>(0);
+  const [condition, setCondition] = useState<TcpCondition>('clean');
+  const [payload, setPayload] = useState(DEFAULT_PAYLOAD);
+  const [eventIndex, setEventIndex] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setClientSeq(createIsn());
     setServerSeq(createIsn());
   }, []);
 
-  const handleNextHandshake = () => {
-    setHandshakeStep((previous) => (previous < 3 ? ((previous + 1) as 0 | 1 | 2 | 3) : previous));
-  };
+  const session = useMemo(
+    () => buildTcpSession(clientSeq, serverSeq, payload, condition),
+    [clientSeq, serverSeq, payload, condition],
+  );
+  const events = session.events;
 
-  const handleReset = () => {
-    setHandshakeStep(0);
+  useEffect(() => {
+    setEventIndex(0);
+    setIsPlaying(false);
+  }, [condition, payload]);
+
+  const goToEvent = useCallback(
+    (index: number) => {
+      setIsPlaying(false);
+      setEventIndex(Math.max(0, Math.min(events.length - 1, index)));
+    },
+    [events.length],
+  );
+
+  const handlePrev = useCallback(() => {
+    goToEvent(eventIndex - 1);
+  }, [eventIndex, goToEvent]);
+
+  const handleNext = useCallback(() => {
+    goToEvent(eventIndex + 1);
+  }, [eventIndex, goToEvent]);
+
+  const handleReset = useCallback(() => {
+    setEventIndex(0);
+    setIsPlaying(false);
     setClientSeq(createIsn());
     setServerSeq(createIsn());
-  };
+  }, []);
+
+  const handlePlayToggle = useCallback(() => {
+    if (eventIndex >= events.length - 1) {
+      setEventIndex(0);
+      setIsPlaying(true);
+      return;
+    }
+    setIsPlaying((previous) => !previous);
+  }, [eventIndex, events.length]);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    if (eventIndex >= events.length - 1) {
+      setIsPlaying(false);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setEventIndex((previous) => Math.min(events.length - 1, previous + 1));
+    }, 1800);
+
+    return () => window.clearTimeout(timer);
+  }, [eventIndex, events.length, isPlaying]);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (isInteractiveTarget(event.target)) return;
+
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        handleNext();
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        handlePrev();
+      } else if (event.key === ' ') {
+        event.preventDefault();
+        handlePlayToggle();
+      }
+    };
+
+    panel.addEventListener('keydown', handleKeyDown);
+    return () => panel.removeEventListener('keydown', handleKeyDown);
+  }, [handleNext, handlePrev, handlePlayToggle]);
+
+  const safeIndex = Math.min(eventIndex, events.length - 1);
+  const currentEvent = events[safeIndex];
+  const fromLabel = currentEvent.from === 'client' ? 'Client' : 'Server';
+  const toLabel = currentEvent.to === 'client' ? 'Client' : 'Server';
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-        <div>
-          <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <Terminal className="w-5 h-5 text-indigo-400" aria-hidden="true" />
-            TCP 3-Way Handshake State Machine
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+    <div
+      ref={panelRef}
+      tabIndex={0}
+      aria-label="TCP session sandbox"
+      className="overflow-hidden rounded-2xl border border-console-line bg-console-panel focus:outline-none focus-visible:ring-2 focus-visible:ring-console-lime/60"
+    >
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-console-line px-5 py-4">
+        <div className="min-w-0">
+          <h3 className="flex flex-wrap items-center gap-2 text-base font-bold text-console-text">
+            <Terminal className="h-4 w-4 text-console-lime" aria-hidden="true" />
+            TCP Connection Sandbox
+            <span className="border border-console-amber/40 bg-console-amber/10 px-2 py-0.5 font-mono text-[10px] font-normal uppercase tracking-[0.08em] text-console-amber">
               Simulated
             </span>
           </h3>
-          <p className="text-xs text-slate-400">
-            Sequence numbers are generated per session and are illustrative, not captured packets. Each step shows the
-            resulting TCP state on both endpoints.
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-console-muted">
+            Walk through connection setup, data transfer with acknowledgements, optional loss recovery, and the
+            four-way teardown. Sequence numbers are generated for this session; state transitions and sequence
+            arithmetic follow the TCP model. No packets are sent.
+          </p>
+          <p className="mt-1 font-mono text-[10px] text-console-dim">
+            Endpoints use documentation addresses (192.0.2.0/24, 198.51.100.0/24).
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleReset}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition-colors"
-        >
-          <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Reset Session</span>
-        </button>
+        <span className="hidden items-center gap-1.5 border border-console-line bg-console-bg px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-console-dim sm:inline-flex">
+          Focus panel: ← → Space
+        </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="p-4 rounded-xl bg-slate-950 border border-slate-800">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-indigo-400 uppercase tracking-wider font-mono">
-              CLIENT (Initiator)
-            </span>
-            <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
-              192.0.2.104:54321
-            </span>
-          </div>
-          <div className="text-sm font-mono text-white font-bold">
-            State:{' '}
-            <span className={handshakeStep === 3 ? 'text-emerald-400' : 'text-amber-400'}>
-              {handshakeStep === 0 && 'CLOSED'}
-              {handshakeStep === 1 && 'SYN_SENT'}
-              {handshakeStep === 2 && 'SYN_SENT (waiting ACK)'}
-              {handshakeStep === 3 && 'ESTABLISHED'}
-            </span>
-          </div>
-          <div className="text-xs font-mono text-slate-400 mt-1">
-            Initial Seq (ISN): <span className="text-white">{clientSeq}</span>
-          </div>
+      {/* Scenario inputs */}
+      <div className="grid gap-3 border-b border-console-line bg-console-bg/50 px-5 py-4 md:grid-cols-[0.9fr_1.1fr]">
+        <div>
+          <label htmlFor="tcp-condition" className="label-mono block">
+            Simulated network condition
+          </label>
+          <select
+            id="tcp-condition"
+            value={condition}
+            onChange={(event) => setCondition(event.target.value as TcpCondition)}
+            className="mt-1.5 min-h-[40px] w-full border border-console-line bg-console-panel px-3 py-2 font-mono text-xs text-console-text focus:border-console-lime/60 focus:outline-none"
+          >
+            {(Object.keys(CONDITION_LABELS) as TcpCondition[]).map((value) => (
+              <option key={value} value={value}>
+                {CONDITION_LABELS[value]}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-950 border border-slate-800">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-cyan-400 uppercase tracking-wider font-mono">
-              SERVER (Listener)
-            </span>
-            <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
-              198.51.100.34:80
-            </span>
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="tcp-payload" className="label-mono block">
+              Application payload (UTF-8)
+            </label>
+            <span className="font-mono text-[10px] text-console-dim">{session.payloadLength} B</span>
           </div>
-          <div className="text-sm font-mono text-white font-bold">
-            State:{' '}
-            <span className={handshakeStep === 3 ? 'text-emerald-400' : 'text-amber-400'}>
-              {handshakeStep === 0 && 'LISTEN'}
-              {handshakeStep === 1 && 'LISTEN'}
-              {handshakeStep === 2 && 'SYN_RECEIVED'}
-              {handshakeStep === 3 && 'ESTABLISHED'}
-            </span>
-          </div>
-          <div className="text-xs font-mono text-slate-400 mt-1">
-            Initial Seq (ISN): <span className="text-white">{serverSeq}</span>
-          </div>
+          <input
+            id="tcp-payload"
+            type="text"
+            value={payload}
+            maxLength={120}
+            onChange={(event) => setPayload(event.target.value)}
+            placeholder="Type a payload to see sequence numbers advance"
+            className="mt-1.5 min-h-[40px] w-full border border-console-line bg-console-panel px-3 py-2 font-mono text-xs text-console-text placeholder:text-console-dim focus:border-console-lime/60 focus:outline-none"
+          />
         </div>
       </div>
 
-      <div className="space-y-3 font-mono text-xs" aria-live="polite">
-        {handshakeStep === 0 && (
-          <p className="text-slate-500">No segments sent yet. The client is closed and the server is listening.</p>
-        )}
+      {/* Playback controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-console-line px-5 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handlePrev}
+            disabled={safeIndex === 0}
+            aria-label="Previous event"
+            title="Previous event (Left Arrow)"
+            className="flex min-h-[40px] min-w-[40px] items-center justify-center border border-console-line bg-console-panel text-console-muted transition-colors hover:border-console-strong hover:text-console-text disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
 
-        {handshakeStep >= 1 && (
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-indigo-500/40 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-400 font-bold">1</span>
-              <div>
-                <span className="text-white font-bold">[SYN]</span>
-                <span className="text-slate-400 ml-2">Client ➔ Server</span>
-              </div>
-            </div>
-            <div className="text-indigo-300 font-semibold">
-              Seq={clientSeq}, Ack=0, Flags=SYN
-            </div>
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={handlePlayToggle}
+            aria-label={isPlaying ? 'Pause session' : 'Play session'}
+            className="inline-flex min-h-[40px] items-center gap-1.5 border border-console-lime bg-console-lime px-4 py-2 text-xs font-bold text-console-bg transition-colors hover:bg-lime-300"
+          >
+            {isPlaying ? (
+              <>
+                <Pause className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                Pause
+              </>
+            ) : (
+              <>
+                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                {safeIndex >= events.length - 1 ? 'Replay' : 'Play'}
+              </>
+            )}
+          </button>
 
-        {handshakeStep >= 2 && (
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-cyan-500/40 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-400 font-bold">2</span>
-              <div>
-                <span className="text-white font-bold">[SYN, ACK]</span>
-                <span className="text-slate-400 ml-2">Server ➔ Client</span>
-              </div>
-            </div>
-            <div className="text-cyan-300 font-semibold">
-              Seq={serverSeq}, Ack={clientSeq + 1}, Flags=SYN+ACK
-            </div>
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={handleNext}
+            disabled={safeIndex >= events.length - 1}
+            aria-label="Next event"
+            title="Next event (Right Arrow)"
+            className="flex min-h-[40px] min-w-[40px] items-center justify-center border border-console-line bg-console-panel text-console-muted transition-colors hover:border-console-strong hover:text-console-text disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
 
-        {handshakeStep >= 3 && (
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-bold">3</span>
-              <div>
-                <span className="text-white font-bold">[ACK]</span>
-                <span className="text-slate-400 ml-2">Client ➔ Server</span>
-              </div>
-            </div>
-            <div className="text-emerald-300 font-semibold">
-              Seq={clientSeq + 1}, Ack={serverSeq + 1}, Flags=ACK
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-        <div className="text-xs text-slate-400">
-          {handshakeStep === 0 && 'Ready to begin the 3-way handshake.'}
-          {handshakeStep === 1 && 'SYN dispatched. Waiting for the server SYN-ACK.'}
-          {handshakeStep === 2 && 'Server responded. The client must ACK the server sequence number.'}
-          {handshakeStep === 3 && 'Connection ESTABLISHED. Full-duplex byte stream ready for application data.'}
+          <button
+            type="button"
+            onClick={handleReset}
+            aria-label="Reset session with new initial sequence numbers"
+            title="Reset session and generate new ISNs"
+            className="flex min-h-[40px] min-w-[40px] items-center justify-center border border-console-line bg-console-panel text-console-muted transition-colors hover:border-console-strong hover:text-console-text"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={handleNextHandshake}
-          disabled={handshakeStep === 3}
-          className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-xs flex items-center gap-2 transition-all shadow-md shadow-indigo-600/30"
-        >
-          <span>
-            {handshakeStep === 0
-              ? 'Send SYN (Initiate)'
-              : handshakeStep === 1
-                ? 'Server Reply SYN-ACK'
-                : handshakeStep === 2
-                  ? 'Send Final ACK'
-                  : 'Handshake Complete'}
-          </span>
-          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
+        <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-console-dim">
+          Event <span className="text-console-text">{safeIndex + 1}</span> / {events.length}
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-[1.15fr_0.85fr]">
+        {/* State + current event */}
+        <div className="border-b border-console-line p-5 lg:border-b-0 lg:border-r">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(
+              [
+                {
+                  key: 'client' as const,
+                  label: 'Client',
+                  endpoint: CLIENT_ENDPOINT,
+                  isn: session.clientIsn,
+                  state: currentEvent.clientState,
+                },
+                {
+                  key: 'server' as const,
+                  label: 'Server',
+                  endpoint: SERVER_ENDPOINT,
+                  isn: session.serverIsn,
+                  state: currentEvent.serverState,
+                },
+              ] as const
+            ).map((endpoint) => (
+              <div key={endpoint.key} className="border border-console-line bg-console-bg p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`font-mono text-[10px] font-bold uppercase tracking-[0.1em] ${
+                      endpoint.key === 'client' ? 'text-console-lime' : 'text-console-cyan'
+                    }`}
+                  >
+                    {endpoint.label}
+                  </span>
+                  <span className="font-mono text-[10px] text-console-dim">{endpoint.endpoint}</span>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-console-dim">
+                    State
+                  </span>
+                  <span
+                    className={`border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] ${stateTone(
+                      endpoint.state,
+                    )}`}
+                  >
+                    {endpoint.state}
+                  </span>
+                </div>
+                <p className="mt-2 font-mono text-[10px] text-console-dim">
+                  ISN <span className="text-console-text">{endpoint.isn}</span>
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 border border-console-line bg-console-bg" aria-live="polite">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-console-line px-4 py-2">
+              <span className="label-mono">{currentEvent.phase}</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {currentEvent.lost && (
+                  <span className="inline-flex items-center gap-1 border border-rose-500/40 bg-rose-500/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.06em] text-rose-300">
+                    <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                    Lost in transit
+                  </span>
+                )}
+                {currentEvent.retransmission && (
+                  <span className="border border-console-amber/40 bg-console-amber/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.06em] text-console-amber">
+                    Retransmission
+                  </span>
+                )}
+                <span className="font-mono text-[10px] text-console-dim">
+                  Event {safeIndex + 1}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-3 p-4">
+              {currentEvent.kind === 'segment' && currentEvent.from && currentEvent.to && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-base font-bold text-console-text">{currentEvent.title}</h4>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-console-muted">
+                    <span className={currentEvent.from === 'client' ? 'text-console-lime' : 'text-console-cyan'}>
+                      {fromLabel}
+                    </span>
+                    <ArrowRight className="h-3 w-3 text-console-dim" aria-hidden="true" />
+                    <span className={currentEvent.to === 'client' ? 'text-console-lime' : 'text-console-cyan'}>
+                      {toLabel}
+                    </span>
+                  </span>
+                </div>
+              )}
+
+              {currentEvent.kind === 'notice' && (
+                <h4 className="text-base font-bold text-console-text">{currentEvent.title}</h4>
+              )}
+
+              {currentEvent.kind === 'segment' && (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {(
+                    [
+                      ['Flags', currentEvent.flags ?? '—'],
+                      ['Seq', currentEvent.seq === null ? '—' : String(currentEvent.seq)],
+                      ['Ack', currentEvent.ack === null ? '—' : String(currentEvent.ack)],
+                      ['Payload', `${currentEvent.length} B`],
+                    ] as const
+                  ).map(([label, value]) => (
+                    <div key={label} className="border border-console-line bg-console-panel px-2.5 py-2">
+                      <span className="block font-mono text-[9px] uppercase tracking-[0.1em] text-console-dim">
+                        {label}
+                      </span>
+                      <span className="mt-0.5 block font-mono text-xs font-bold text-console-text">{value}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {currentEvent.payloadPreview && (
+                <div className="border border-console-line bg-console-panel px-3 py-2 font-mono text-[11px] text-console-muted">
+                  <span className="text-console-dim">Payload: </span>
+                  <span className="whitespace-pre-wrap break-all text-console-text">
+                    {currentEvent.payloadPreview}
+                  </span>
+                </div>
+              )}
+
+              <p className="text-sm leading-relaxed text-console-muted">{currentEvent.note}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Event timeline */}
+        <div className="p-5">
+          <p className="label-mono">Session timeline</p>
+          <ol className="mt-3 max-h-[420px] divide-y divide-console-line/70 overflow-y-auto border border-console-line bg-console-bg">
+            {events.map((event, index) => {
+              const active = index === safeIndex;
+              return (
+                <li key={event.id}>
+                  <button
+                    type="button"
+                    onClick={() => goToEvent(index)}
+                    aria-current={active ? 'step' : undefined}
+                    className={`flex w-full items-start gap-2.5 px-3 py-2 text-left transition-colors ${
+                      active ? 'bg-console-lime/[0.07]' : 'hover:bg-white/[0.02]'
+                    }`}
+                  >
+                    <span
+                      className={`mt-1 h-2 w-2 shrink-0 rounded-full ${
+                        event.lost
+                          ? 'bg-rose-400'
+                          : event.retransmission
+                            ? 'bg-console-amber'
+                            : event.kind === 'notice'
+                              ? 'bg-console-cyan'
+                              : 'bg-console-lime'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span
+                          className={`truncate text-xs font-semibold ${
+                            active ? 'text-console-lime' : 'text-console-text'
+                          }`}
+                        >
+                          {String(index + 1).padStart(2, '0')} · {event.title}
+                        </span>
+                        {event.kind === 'segment' && (
+                          <span className="shrink-0 font-mono text-[9px] text-console-dim">
+                            {event.from === 'client' ? 'C→S' : 'S→C'}
+                          </span>
+                        )}
+                      </span>
+                      <span className="mt-0.5 block truncate font-mono text-[10px] text-console-dim">
+                        {event.kind === 'segment'
+                          ? `Seq ${event.seq ?? '—'} · Ack ${event.ack ?? '—'} · Len ${event.length}`
+                          : 'Timer event · no segment on the wire'}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="mt-3 text-[10px] leading-relaxed text-console-dim">
+            The timeline is generated from your chosen network condition and payload. Tap any event to inspect the
+            resulting TCP state on both endpoints.
+          </p>
+        </div>
       </div>
     </div>
   );

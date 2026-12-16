@@ -6,6 +6,7 @@ import { Layers } from 'lucide-react';
 const LEARN_LINKS = [
   { href: '/start', label: 'Start here path' },
   { href: '/layers', label: 'OSI & TCP/IP layers' },
+  { href: '/labs', label: 'Packet & subnet lab' },
   { href: '/compare', label: 'Protocol comparison' },
   { href: '/quiz', label: 'Knowledge quizzes' },
   { href: '/dashboard', label: 'Learning dashboard' },

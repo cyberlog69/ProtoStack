@@ -174,7 +174,7 @@ export const APPLICATION_PROTOCOLS: Protocol[] = [
         }
       }
     ],
-    liveSandboxType: 'generic-simulator',
+    liveSandboxType: 'websocket-chat',
     quiz: [
       {
         id: 'ws-q1',

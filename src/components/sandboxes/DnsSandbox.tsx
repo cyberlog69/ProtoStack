@@ -6,6 +6,33 @@ import { Search, Globe, Clock, CheckCircle2, AlertTriangle, Server } from 'lucid
 const RECORD_TYPES = ['A', 'AAAA', 'MX', 'TXT', 'CNAME', 'NS'] as const;
 type RecordType = (typeof RECORD_TYPES)[number];
 
+const RECORD_TYPE_INFO: Record<RecordType, { summary: string; example: string }> = {
+  A: {
+    summary: 'Maps a hostname to one or more 32-bit IPv4 addresses.',
+    example: 'example.com. 300 IN A 203.0.113.10',
+  },
+  AAAA: {
+    summary: 'Maps a hostname to 128-bit IPv6 addresses. A hostname with only A records can legitimately have no AAAA answer.',
+    example: 'example.com. 300 IN AAAA 2001:db8::10',
+  },
+  MX: {
+    summary: 'Names the mail exchangers for a domain, each with a preference value (lower is preferred first).',
+    example: 'example.com. 300 IN MX 10 mail.example.com.',
+  },
+  TXT: {
+    summary: 'Carries arbitrary text records, commonly used for SPF, DKIM, DMARC and domain verification.',
+    example: 'example.com. 300 IN TXT "v=spf1 -all"',
+  },
+  CNAME: {
+    summary: 'Aliases one hostname to another canonical hostname. The resolver may return the alias target only.',
+    example: 'www.example.com. 300 IN CNAME example.com.',
+  },
+  NS: {
+    summary: 'Delegates a DNS zone to its authoritative name servers.',
+    example: 'example.com. 86400 IN NS ns1.example.net.',
+  },
+};
+
 const PRESET_DOMAINS = ['cloudflare.com', 'google.com', 'github.com', 'wikipedia.org', 'nasa.gov'];
 
 interface DnsAnswer {
@@ -27,6 +54,25 @@ interface DnsResponse {
   latencyMs?: number;
   error?: string;
 }
+
+function statusExplanation(result: DnsResponse, answers: DnsAnswer[], recordType: RecordType): string {
+  if (result.Status === 0 && answers.length > 0) {
+    return `The resolver returned ${answers.length} ${recordType} record${answers.length === 1 ? '' : 's'}. TTL values are reported by the server-side resolver when its API exposes them.`;
+  }
+  if (result.Status === 0 && answers.length === 0) {
+    return `NOERROR with an empty answer section: the name exists, but the resolver returned no ${recordType} records. This route reports ENODATA as status 3, so an empty NOERROR is unusual and worth investigating.`;
+  }
+  if (result.Status === 3) {
+    return `NXDOMAIN (status 3): the resolver reported that no ${recordType} record exists for this name. This route maps both “name does not exist” (ENOTFOUND) and “name exists but has no records of this type” (ENODATA) to status 3, so check the record type or try another hostname.`;
+  }
+  if (result.Status === 2) {
+    return 'SERVFAIL (status 2): the resolver could not complete the query. This can be a timeout, an upstream failure, or a DNSSEC validation problem at the resolver.';
+  }
+  return `The resolver returned DNS status code ${result.Status}.`;
+}
+
+const inputClass =
+  'min-h-[40px] w-full border border-console-line bg-console-panel px-3 py-2 font-mono text-xs text-console-text placeholder:text-console-dim focus:border-console-cyan/60 focus:outline-none';
 
 export default function DnsSandbox() {
   const [domain, setDomain] = useState('cloudflare.com');
@@ -74,195 +120,217 @@ export default function DnsSandbox() {
   };
 
   const answers = result?.Answer ?? [];
-  const hasNoError = result?.Status === 0 && !error;
+  const hasAnswer = result?.Status === 0 && !error && answers.length > 0;
   const latency = result?.latencyMs;
+  const typeInfo = RECORD_TYPE_INFO[recordType];
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-        <div>
-          <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <Globe className="w-5 h-5 text-cyan-400" aria-hidden="true" />
+    <div className="overflow-hidden rounded-2xl border border-console-line bg-console-panel">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-console-line px-5 py-4">
+        <div className="min-w-0">
+          <h3 className="flex flex-wrap items-center gap-2 text-base font-bold text-console-text">
+            <Globe className="h-4 w-4 text-console-cyan" aria-hidden="true" />
             DNS Resolver Bench
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-              Server resolver
+            <span className="border border-console-cyan/40 bg-console-cyan/10 px-2 py-0.5 font-mono text-[10px] font-normal uppercase tracking-[0.08em] text-console-cyan">
+              Live server resolver
             </span>
           </h3>
-          <p className="text-xs text-slate-400">
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-console-muted">
             Queries are resolved on this app&apos;s server through Node&apos;s DNS APIs. Answers are real or the request
-            fails with an explicit error; nothing is fabricated.
+            fails with an explicit error; nothing is fabricated. Only public hostnames are accepted.
           </p>
         </div>
 
         {latency !== undefined && (
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-mono">
-            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="flex items-center gap-2 border border-console-lime/30 bg-console-lime/10 px-3 py-1.5 font-mono text-xs text-console-lime">
+            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Resolution latency: {latency} ms</span>
           </div>
         )}
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <label htmlFor="dns-domain" className="sr-only">
-            Hostname to resolve
-          </label>
-          <input
-            id="dns-domain"
-            type="text"
-            value={domain}
-            onChange={(event) => setDomain(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') void handleResolve();
-            }}
-            placeholder="Enter hostname (e.g. google.com)"
-            autoComplete="off"
-            spellCheck={false}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm font-mono text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors"
-          />
+      <div className="space-y-3 border-b border-console-line p-5">
+        <div className="grid gap-3 sm:grid-cols-[1fr_190px_auto]">
+          <div className="min-w-0">
+            <label htmlFor="dns-domain" className="label-mono block">
+              Hostname
+            </label>
+            <input
+              id="dns-domain"
+              type="text"
+              value={domain}
+              onChange={(event) => setDomain(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') void handleResolve();
+              }}
+              placeholder="e.g. example.com"
+              autoComplete="off"
+              spellCheck={false}
+              className={`${inputClass} mt-1.5`}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="dns-record-type" className="label-mono block">
+              Record type
+            </label>
+            <select
+              id="dns-record-type"
+              value={recordType}
+              onChange={(event) => setRecordType(event.target.value as RecordType)}
+              className={`${inputClass} mt-1.5 font-bold text-console-cyan`}
+            >
+              {RECORD_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type} record
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-end">
+            <button
+              type="button"
+              onClick={() => void handleResolve()}
+              disabled={isLoading || !domain.trim()}
+              className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 border border-console-cyan bg-console-cyan px-5 py-2 text-xs font-bold text-console-bg transition-colors hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            >
+              {isLoading ? (
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-console-bg border-t-transparent" aria-hidden="true" />
+              ) : (
+                <Search className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{isLoading ? 'Resolving…' : 'Query DNS'}</span>
+            </button>
+          </div>
         </div>
 
-        <div>
-          <label htmlFor="dns-record-type" className="sr-only">
-            DNS record type
-          </label>
-          <select
-            id="dns-record-type"
-            value={recordType}
-            onChange={(event) => setRecordType(event.target.value as RecordType)}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm font-mono text-cyan-400 font-bold focus:outline-none focus:border-cyan-500"
-          >
-            {RECORD_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type} Record
-              </option>
-            ))}
-          </select>
+        <p className="border border-console-line bg-console-bg px-3 py-2 text-[11px] leading-relaxed text-console-muted">
+          <span className="font-mono font-bold text-console-cyan">{recordType}</span> — {typeInfo.summary}{' '}
+          <span className="font-mono text-console-dim">{typeInfo.example}</span>
+        </p>
+
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="label-mono">Quick test:</span>
+          {PRESET_DOMAINS.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => {
+                setDomain(preset);
+                void handleResolve(preset, recordType);
+              }}
+              className="border border-console-line bg-console-bg px-2.5 py-1 font-mono text-[10px] text-console-muted transition-colors hover:border-console-strong hover:text-console-text"
+            >
+              {preset}
+            </button>
+          ))}
         </div>
-
-        <button
-          type="button"
-          onClick={() => void handleResolve()}
-          disabled={isLoading || !domain.trim()}
-          className="px-6 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all shadow-lg shadow-cyan-600/30"
-        >
-          {isLoading ? (
-            <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" aria-hidden="true" />
-          ) : (
-            <Search className="w-4 h-4" aria-hidden="true" />
-          )}
-          <span>{isLoading ? 'Resolving…' : 'Query DNS'}</span>
-        </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="text-slate-500">Quick test:</span>
-        {PRESET_DOMAINS.map((preset) => (
-          <button
-            key={preset}
-            type="button"
-            onClick={() => {
-              setDomain(preset);
-              void handleResolve(preset, recordType);
-            }}
-            className="px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-slate-700 text-slate-300 font-mono transition-colors"
-          >
-            {preset}
-          </button>
-        ))}
-      </div>
-
-      <div aria-live="polite">
+      <div aria-live="polite" className="space-y-4 p-5">
         {error && (
-          <div role="alert" className="p-4 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-200 text-xs font-mono flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <div role="alert" className="flex items-start gap-2 border border-rose-500/40 bg-rose-500/10 p-3.5 font-mono text-xs text-rose-200">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
+        {!result && !error && !isLoading && (
+          <p className="font-mono text-xs text-console-dim">
+            No query sent yet. Enter a public hostname and choose a record type to see the real resolver answer.
+          </p>
+        )}
+
         {result && (
-          <div className="space-y-4 pt-2">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono">
-                <span className="text-[10px] text-slate-500 block uppercase">Response status</span>
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="border border-console-line bg-console-bg p-3 font-mono">
+                <span className="block text-[10px] uppercase tracking-[0.08em] text-console-dim">Response status</span>
                 <span
-                  className={`text-sm font-bold flex items-center gap-1.5 mt-0.5 ${
-                    hasNoError ? 'text-emerald-400' : 'text-rose-400'
+                  className={`mt-0.5 flex items-center gap-1.5 text-sm font-bold ${
+                    hasAnswer ? 'text-console-lime' : result.Status === 0 ? 'text-console-amber' : 'text-rose-300'
                   }`}
                 >
-                  {hasNoError ? (
-                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  {hasAnswer ? (
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   ) : (
-                    <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+                    <AlertTriangle className="h-4 w-4" aria-hidden="true" />
                   )}
-                  {hasNoError ? '0 (NOERROR)' : `Code ${result.Status}`}
+                  {result.Status === 0 ? '0 (NOERROR)' : `Code ${result.Status}`}
                 </span>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono">
-                <span className="text-[10px] text-slate-500 block uppercase">Recursion flags</span>
-                <span className="text-cyan-400 text-xs font-semibold block mt-1">
-                  {result.RD ? 'RD (desired)' : ''} {result.RA ? '• RA (available)' : ''}
+              <div className="border border-console-line bg-console-bg p-3 font-mono">
+                <span className="block text-[10px] uppercase tracking-[0.08em] text-console-dim">Recursion flags</span>
+                <span className="mt-1 block text-xs font-semibold text-console-cyan">
+                  {result.RD ? 'RD (desired)' : ''} {result.RA ? '· RA (available)' : ''}
                   {!result.RD && !result.RA ? 'Not exposed' : ''}
                 </span>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono">
-                <span className="text-[10px] text-slate-500 block uppercase">DNSSEC AD flag</span>
-                <span className="text-indigo-400 text-xs font-semibold block mt-1">
+              <div className="border border-console-line bg-console-bg p-3 font-mono">
+                <span className="block text-[10px] uppercase tracking-[0.08em] text-console-dim">DNSSEC AD flag</span>
+                <span className="mt-1 block text-xs font-semibold text-console-amber">
                   {result.ADVerified
                     ? `AD = ${result.AD ? '1' : '0'} (verified by resolver)`
                     : 'Not reported by the local resolver'}
                 </span>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono">
-                <span className="text-[10px] text-slate-500 block uppercase">Answer count</span>
-                <span className="text-amber-400 text-sm font-bold block mt-0.5">{answers.length} records</span>
+              <div className="border border-console-line bg-console-bg p-3 font-mono">
+                <span className="block text-[10px] uppercase tracking-[0.08em] text-console-dim">Answer count</span>
+                <span className="mt-0.5 block text-sm font-bold text-console-cyan">
+                  {answers.length} record{answers.length === 1 ? '' : 's'}
+                </span>
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-950 overflow-hidden font-mono text-xs">
-              <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800 text-slate-400 font-semibold flex items-center justify-between gap-2">
-                <span>ANSWER SECTION (RESOURCE RECORDS)</span>
-                <span className="text-[11px] text-slate-500 flex items-center gap-1">
-                  <Server className="w-3 h-3" aria-hidden="true" />
+            <p className="border border-console-line bg-console-bg px-3 py-2.5 text-[11px] leading-relaxed text-console-muted">
+              {statusExplanation(result, answers, recordType)}
+            </p>
+
+            <div className="overflow-hidden border border-console-line bg-console-bg font-mono text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-console-line bg-console-panel px-4 py-2.5 font-semibold text-console-muted">
+                <span className="text-[10px] uppercase tracking-[0.08em]">Answer section · resource records</span>
+                <span className="flex items-center gap-1 text-[11px] text-console-dim">
+                  <Server className="h-3 w-3" aria-hidden="true" />
                   {result.Resolver || 'system resolver'}
                 </span>
               </div>
 
-              <div className="divide-y divide-slate-800/80">
+              <div className="divide-y divide-console-line/70">
                 {answers.length > 0 ? (
                   answers.map((answer, index) => (
                     <div
                       key={`${answer.type}-${answer.data}-${index}`}
-                      className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-slate-900/40 transition-colors"
+                      className="flex flex-col items-start justify-between gap-3 p-4 sm:flex-row sm:items-center"
                     >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold text-[11px]">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="border border-console-cyan/40 bg-console-cyan/10 px-2 py-0.5 text-[11px] font-bold text-console-cyan">
                             {recordType}
                           </span>
-                          <span className="text-white font-bold break-all">{answer.name}</span>
+                          <span className="break-all font-bold text-console-text">{answer.name}</span>
                         </div>
-                        <div className="text-slate-400 text-[11px]">
+                        <div className="text-[11px] text-console-muted">
                           TTL:{' '}
-                          <span className="text-amber-400 font-semibold">
+                          <span className="font-semibold text-console-amber">
                             {typeof answer.TTL === 'number' ? `${answer.TTL}s` : 'not exposed'}
                           </span>
                           {typeof answer.TTL === 'number' && (
-                            <span> ({Math.round(answer.TTL / 60)} min cache)</span>
+                            <span className="text-console-dim"> ({Math.round(answer.TTL / 60)} min cache)</span>
                           )}
                         </div>
                       </div>
 
-                      <div className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700/80 text-emerald-400 font-bold select-all break-all">
+                      <div className="max-w-full select-all break-all border border-console-line bg-console-panel px-3 py-1.5 font-bold text-console-lime">
                         {answer.data}
                       </div>
                     </div>
                   ))
                 ) : (
-                  <div className="p-6 text-center text-slate-500">
+                  <div className="p-6 text-center text-console-dim">
                     No {recordType} records returned for {domain}.
                   </div>
                 )}

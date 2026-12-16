@@ -76,6 +76,22 @@ export default function LayersPage() {
         </div>
 
         <EncapsulationSimulator />
+        <div className="flex flex-col gap-3 border border-console-line bg-console-panel p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-console-text">Want to inspect real header bytes?</h3>
+            <p className="mt-0.5 text-xs text-console-muted">
+              The Packet &amp; Subnet Lab builds IPv4 headers and UDP datagrams byte-for-byte and verifies checksums
+              locally.
+            </p>
+          </div>
+          <Link
+            href="/labs"
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 border border-console-lime bg-console-lime px-3.5 py-2 font-mono text-xs font-bold text-console-bg transition-colors hover:bg-lime-300"
+          >
+            Open the lab
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
       </section>
 
       {/* SECTION 2: OSI vs TCP/IP Side-by-Side Model Comparison */}
