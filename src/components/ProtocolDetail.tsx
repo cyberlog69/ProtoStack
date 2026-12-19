@@ -8,6 +8,7 @@ import { getLayerColor, getCategoryBadge, getDifficultyBadge, getTierBadge } fro
 import { useProgress } from '@/context/ProgressContext';
 import type { AttackScenario } from '@/data/attacks';
 import AttackLab from '@/components/AttackLab';
+import Encapsulation3D from '@/components/scene3d/Encapsulation3D';
 import {
   ArrowLeft,
   ArrowRight,
@@ -302,6 +303,7 @@ export default function ProtocolDetail({
           title="Interactive Execution Sandbox"
           subtitle={`Interact with a live or clearly-labelled simulated instance of ${protocol.name}.`}
         />
+        <Encapsulation3D protocol={protocol} />
         {renderSandbox()}
       </section>
 

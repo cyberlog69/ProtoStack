@@ -10,6 +10,7 @@ import {
   type HeaderField,
   type HeaderLayer,
 } from '@/data/headerLayouts';
+import PacketCorridor3D from '@/components/scene3d/PacketCorridor3D';
 import {
   Play,
   Pause,
@@ -115,6 +116,7 @@ export default function InteractiveVisualizer({ protocol }: { protocol: Protocol
   const [isPlaying, setIsPlaying] = useState(false);
   const [speed, setSpeed] = useState<0.5 | 1 | 2>(1);
   const [activeTab, setActiveTab] = useState<TabId>('process');
+  const [viewMode, setViewMode] = useState<'flow' | '3d'>('flow');
   const [packetProgress, setPacketProgress] = useState(0);
   const shouldReduceMotion = useReducedMotion();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -425,91 +427,129 @@ export default function InteractiveVisualizer({ protocol }: { protocol: Protocol
         <div className="absolute inset-0 bg-grid-pattern opacity-25 pointer-events-none" aria-hidden="true" />
 
         <div className="relative z-10">
-          <div className="relative h-[44px]" aria-hidden="true">
-            <div className="absolute left-0 right-0 top-[22px] h-px bg-slate-800" />
+          <div className="mb-1 flex items-center justify-end gap-2">
+            <span className="hidden font-mono text-[10px] uppercase tracking-[0.1em] text-slate-500 sm:inline">
+              Stage view
+            </span>
             <div
-              className="absolute top-[20px] h-1.5 rounded-full bg-gradient-to-r from-console-lime via-console-cyan to-console-lime shadow-lg shadow-cyan-500/20 transition-all duration-300"
-              style={{
-                left: `${Math.min(sourceX, targetX)}%`,
-                width: `${Math.abs(targetX - sourceX)}%`,
-              }}
-            />
-            <ChevronRight
-              className="absolute top-[12px] w-5 h-5 text-cyan-300"
-              style={{
-                left: `${targetX}%`,
-                transform: movingRight ? 'translateX(-50%)' : 'translateX(-50%) rotate(180deg)',
-              }}
-              aria-hidden="true"
-            />
-          </div>
-
-          <div
-            className="absolute z-30 pointer-events-none"
-            style={{
-              left: `clamp(58px, ${shownPacketX}%, calc(100% - 58px))`,
-              top: 22,
-              transform: 'translate(-50%, -100%)',
-            }}
-          >
-            <div className="flex flex-col items-center">
-              <div className="px-2.5 py-1 rounded-full bg-gradient-to-r from-console-cyan via-console-lime to-console-amber text-console-bg font-mono text-[10px] font-bold shadow-xl shadow-cyan-500/20 flex items-center gap-1.5 border border-console-bg/20 whitespace-nowrap max-w-[110px] sm:max-w-[150px]">
-                <Zap className="w-3 h-3 text-yellow-300 fill-current shrink-0" aria-hidden="true" />
-                <span className="truncate">{packetType}</span>
-              </div>
-              <div className="w-2 h-2 bg-indigo-500 rotate-45 -mt-1 shadow-sm" />
+              className="flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-[10px] font-mono"
+              role="group"
+              aria-label="Stage view"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('flow')}
+                aria-pressed={viewMode === 'flow'}
+                className={`px-2.5 py-1.5 rounded transition-colors ${
+                  viewMode === 'flow' ? 'bg-console-lime text-console-bg font-bold' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Flow
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('3d')}
+                aria-pressed={viewMode === '3d'}
+                className={`px-2.5 py-1.5 rounded transition-colors ${
+                  viewMode === '3d' ? 'bg-console-lime text-console-bg font-bold' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                3D
+              </button>
             </div>
           </div>
 
-          <div
-            className="grid items-start gap-1"
-            style={{ gridTemplateColumns: `repeat(${Math.max(actorCount, 1)}, minmax(0, 1fr))` }}
-          >
-            {actors.map((actor, index) => {
-              const isSource = index === sourceIndex;
-              const isTarget = index === targetIndex;
-              const active = isSource || isTarget;
-              const address = isSource
-                ? currentStep.packetInfo?.source
-                : isTarget
-                  ? currentStep.packetInfo?.destination
-                  : null;
+          {viewMode === 'flow' ? (
+            <>
+              <div className="relative h-[44px]" aria-hidden="true">
+                <div className="absolute left-0 right-0 top-[22px] h-px bg-slate-800" />
+                <div
+                  className="absolute top-[20px] h-1.5 rounded-full bg-gradient-to-r from-console-lime via-console-cyan to-console-lime shadow-lg shadow-cyan-500/20 transition-all duration-300"
+                  style={{
+                    left: `${Math.min(sourceX, targetX)}%`,
+                    width: `${Math.abs(targetX - sourceX)}%`,
+                  }}
+                />
+                <ChevronRight
+                  className="absolute top-[12px] w-5 h-5 text-cyan-300"
+                  style={{
+                    left: `${targetX}%`,
+                    transform: movingRight ? 'translateX(-50%)' : 'translateX(-50%) rotate(180deg)',
+                  }}
+                  aria-hidden="true"
+                />
+              </div>
 
-              return (
-                <div key={actor.id} className="relative flex flex-col items-center text-center px-0.5">
-                  {isSource && (
-                    <span className="mb-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-indigo-500 text-white uppercase tracking-wider">
-                      Sends
-                    </span>
-                  )}
-                  {isTarget && (
-                    <span className="mb-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-cyan-400 text-slate-950 uppercase tracking-wider">
-                      Receives
-                    </span>
-                  )}
-                  {!active && <span className="mb-1 h-[18px]" aria-hidden="true" />}
-
-                  <div
-                    className={`relative z-10 w-11 h-11 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center border-2 bg-slate-950 transition-all ${
-                      isSource
-                        ? 'border-indigo-400 shadow-lg shadow-indigo-500/30 ring-2 ring-indigo-500/30'
-                        : isTarget
-                          ? 'border-cyan-400 shadow-lg shadow-cyan-500/30 ring-2 ring-cyan-500/30'
-                          : 'border-slate-800 opacity-75'
-                    }`}
-                  >
-                    {actorIcon(actor.icon)}
+              <div
+                className="absolute z-30 pointer-events-none"
+                style={{
+                  left: `clamp(58px, ${shownPacketX}%, calc(100% - 58px))`,
+                  top: 22,
+                  transform: 'translate(-50%, -100%)',
+                }}
+              >
+                <div className="flex flex-col items-center">
+                  <div className="px-2.5 py-1 rounded-full bg-gradient-to-r from-console-cyan via-console-lime to-console-amber text-console-bg font-mono text-[10px] font-bold shadow-xl shadow-cyan-500/20 flex items-center gap-1.5 border border-console-bg/20 whitespace-nowrap max-w-[110px] sm:max-w-[150px]">
+                    <Zap className="w-3 h-3 text-yellow-300 fill-current shrink-0" aria-hidden="true" />
+                    <span className="truncate">{packetType}</span>
                   </div>
-
-                  <span className="mt-2 text-[10px] sm:text-xs font-bold text-white leading-tight max-w-full truncate">{actor.label}</span>
-                  <span className="text-[9px] text-slate-500 font-mono max-w-full truncate">{actor.id}</span>
-                  <span className="text-[9px] text-slate-400 font-mono max-w-full truncate min-h-[12px]">
-                    {address ?? ''}
-                  </span>
+                  <div className="w-2 h-2 bg-indigo-500 rotate-45 -mt-1 shadow-sm" />
                 </div>
-              );
-            })}
-          </div>
+              </div>
+
+              <div
+                className="grid items-start gap-1"
+                style={{ gridTemplateColumns: `repeat(${Math.max(actorCount, 1)}, minmax(0, 1fr))` }}
+              >
+                {actors.map((actor, index) => {
+                  const isSource = index === sourceIndex;
+                  const isTarget = index === targetIndex;
+                  const active = isSource || isTarget;
+                  const address = isSource
+                    ? currentStep.packetInfo?.source
+                    : isTarget
+                      ? currentStep.packetInfo?.destination
+                      : null;
+
+                  return (
+                    <div key={actor.id} className="relative flex flex-col items-center text-center px-0.5">
+                      {isSource && (
+                        <span className="mb-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-indigo-500 text-white uppercase tracking-wider">
+                          Sends
+                        </span>
+                      )}
+                      {isTarget && (
+                        <span className="mb-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-cyan-400 text-slate-950 uppercase tracking-wider">
+                          Receives
+                        </span>
+                      )}
+                      {!active && <span className="mb-1 h-[18px]" aria-hidden="true" />}
+
+                      <div
+                        className={`relative z-10 w-11 h-11 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center border-2 bg-slate-950 transition-all ${
+                          isSource
+                            ? 'border-indigo-400 shadow-lg shadow-indigo-500/30 ring-2 ring-indigo-500/30'
+                            : isTarget
+                              ? 'border-cyan-400 shadow-lg shadow-cyan-500/30 ring-2 ring-cyan-500/30'
+                              : 'border-slate-800 opacity-75'
+                        }`}
+                      >
+                        {actorIcon(actor.icon)}
+                      </div>
+
+                      <span className="mt-2 text-[10px] sm:text-xs font-bold text-white leading-tight max-w-full truncate">{actor.label}</span>
+                      <span className="text-[9px] text-slate-500 font-mono max-w-full truncate">{actor.id}</span>
+                      <span className="text-[9px] text-slate-400 font-mono max-w-full truncate min-h-[12px]">
+                        {address ?? ''}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <PacketCorridor3D protocol={protocol} step={currentStep} progress={packetProgress} />
+          )}
         </div>
 
         {/* Mechanism strip */}

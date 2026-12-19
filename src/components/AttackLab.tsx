@@ -8,6 +8,7 @@ import { mitreTechnique } from '@/data/mitre';
 import type { AttackScenario } from '@/data/attacks';
 import KillChainBar from './KillChainBar';
 import PacketFlowAnimation, { type SimulationState } from './PacketFlowAnimation';
+import AttackPath3D from './scene3d/AttackPath3D';
 import AttackFrameAnatomy from './AttackFrameAnatomy';
 import DefenderChallenge from './DefenderChallenge';
 import TriageWorkflow from './TriageWorkflow';
@@ -36,6 +37,7 @@ export default function AttackLab({ protocolName, protocolSlug, attacks, distrac
   const [stepIndex, setStepIndex] = useState(0);
   const [mitigated, setMitigated] = useState(false);
   const [simulationState, setSimulationState] = useState<SimulationState>('idle');
+  const [viewMode, setViewMode] = useState<'flow' | '3d'>('flow');
 
   const attack = attacks[selectedIndex] ?? attacks[0];
   const totalSteps = attack?.steps.length ?? 0;
@@ -293,14 +295,50 @@ export default function AttackLab({ protocolName, protocolSlug, attacks, distrac
           <span className="text-[11px] text-slate-500 sm:ml-auto">
             Manual control — nothing runs until you start it.
           </span>
+
+          <div
+            className="flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-[10px] font-mono"
+            role="group"
+            aria-label="Attack traffic view"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('flow')}
+              aria-pressed={viewMode === 'flow'}
+              className={`px-2.5 py-1.5 rounded transition-colors ${
+                viewMode === 'flow' ? 'bg-console-lime text-console-bg font-bold' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Flow
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('3d')}
+              aria-pressed={viewMode === '3d'}
+              className={`px-2.5 py-1.5 rounded transition-colors ${
+                viewMode === '3d' ? 'bg-console-lime text-console-bg font-bold' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              3D
+            </button>
+          </div>
         </div>
 
-        <PacketFlowAnimation
-          step={step}
-          mitigated={mitigated}
-          protocolName={protocolName}
-          state={simulationState}
-        />
+        {viewMode === 'flow' ? (
+          <PacketFlowAnimation
+            step={step}
+            mitigated={mitigated}
+            protocolName={protocolName}
+            state={simulationState}
+          />
+        ) : (
+          <AttackPath3D
+            step={step}
+            mitigated={mitigated}
+            protocolName={protocolName}
+            state={simulationState}
+          />
+        )}
 
         <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 space-y-4" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
