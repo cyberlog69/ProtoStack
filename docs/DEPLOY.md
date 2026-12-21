@@ -314,6 +314,54 @@ appears in git history. `.gitignore` cannot remove a key that was already
 committed or pushed: rotate and revoke the old key in Oracle Cloud, update the
 `ORACLE_VM_KEY` repository secret if it was exposed, and use the new key.
 
+### Automatic weekly system updates with ntfy notifications
+
+[`deploy/oracle-vm`](../deploy/oracle-vm) contains a script and systemd units
+that run `apt-get update` and a non-interactive `apt-get upgrade` every Monday
+at 03:30 UTC (with a random delay of up to 15 minutes, and catch-up after
+downtime). Each run logs to `/var/log/protostack-update.log` and sends one ntfy
+push notification: success with the package count and reboot status, or failure
+with the failed step and the last log lines. If a reboot is required and
+`REBOOT_IF_REQUIRED="true"`, a reboot is scheduled one minute after the update.
+
+The ntfy topic and token stay on the VM in `/etc/protostack-update.env`
+(root-owned, mode `0600`) and are never committed:
+
+```bash
+NTFY_URL="https://ntfy.sh/your-private-topic"
+NTFY_TOKEN=""
+REBOOT_IF_REQUIRED="true"
+```
+
+Use an unguessable topic on `ntfy.sh`, or your own ntfy server URL, and
+subscribe to that topic in the ntfy mobile app. `NTFY_TOKEN` is optional.
+
+Copy the three files to the VM (for example with `npm run vm -- upload` or
+`vm.cmd upload` when running from the helper folder), then install:
+
+```bash
+sudo install -m 0755 /tmp/protostack-system-update.sh /usr/local/sbin/protostack-system-update
+sudo install -m 0644 /tmp/protostack-update.service /etc/systemd/system/protostack-update.service
+sudo install -m 0644 /tmp/protostack-update.timer /etc/systemd/system/protostack-update.timer
+sudoedit /etc/protostack-update.env
+sudo chmod 0600 /etc/protostack-update.env
+sudo systemctl daemon-reload
+sudo systemctl enable --now protostack-update.timer
+sudo protostack-system-update --test-notify
+```
+
+Check the schedule and logs with:
+
+```bash
+systemctl list-timers protostack-update.timer
+sudo journalctl -u protostack-update.service -n 50
+sudo cat /var/log/protostack-update.log
+```
+
+`protostack-system-update --no-reboot` runs the update without scheduling a
+reboot. `protostack-system-update --test-notify` sends a test notification.
+Set `REBOOT_IF_REQUIRED="false"` to only report that a reboot is required.
+
 ## Vercel
 
 Import the repository; no extra configuration is required. Set

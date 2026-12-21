@@ -1,0 +1,12 @@
+[Unit]
+Description=ProtoStack VM automatic system update and ntfy notification
+Documentation=https://github.com/cyberlog69/ProtoStack/blob/main/docs/DEPLOY.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/protostack-system-update
+TimeoutStartSec=1h
+Nice=10
+IOSchedulingClass=idle

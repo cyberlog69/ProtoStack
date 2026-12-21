@@ -194,7 +194,8 @@ ProtoStack/
 │   ├── workflows/container.yml           # multi-arch image to GHCR
 │   └── dependabot.yml                    # npm and Actions updates
 ├── deploy/
-│   └── podman/protostack.container       # rootless Podman Quadlet unit
+│   ├── oracle-vm/                         # weekly updates + ntfy notifications
+│   └── podman/protostack.container        # rootless Podman Quadlet unit
 ├── docs/
 │   └── DEPLOY.md                         # Docker, Podman, GCP, Fly, Render
 ├── scripts/

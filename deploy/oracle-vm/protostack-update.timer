@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly ProtoStack VM system update (Mondays 03:30 UTC)
+
+[Timer]
+OnCalendar=Mon *-*-* 03:30:00 UTC
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
