@@ -1,0 +1,6 @@
+{
+  "host": "203.0.113.10",
+  "user": "ubuntu",
+  "port": 22,
+  "keyPath": "C:\\Users\\you\\.ssh\\oracle_vm.key"
+}

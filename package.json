@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/data.test.ts tests/coverage.test.ts tests/url-safety.test.ts tests/content.test.ts tests/layouts.test.ts tests/attacks.test.ts tests/search.test.ts tests/progress.test.ts tests/simulations.test.ts tests/scene3d.test.ts",
     "check": "npm run typecheck && npm run lint && npm run test",
+    "vm": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/oracle-vm.ps1",
     "ingest": "node scripts/ingest-protocols.mjs"
   },
   "dependencies": {

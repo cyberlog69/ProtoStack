@@ -18,6 +18,20 @@
 .DS_Store
 *.pem
 
+# private SSH keys and local VM connection details
+*.key
+*.ppk
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+id_ecdsa
+id_ecdsa.*
+id_dsa
+id_dsa.*
+scripts/oracle-vm.config.json
+.oracle-vm*.json
+
 # debug
 npm-debug.log*
 yarn-debug.log*

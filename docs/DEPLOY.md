@@ -269,6 +269,51 @@ podman run -d --name protostack -p 8080:3000 \
 or build on the VM with `podman build -t protostack .`. The Quadlet unit above
 works on arm64 without changes.
 
+### Connect to the Oracle VM with the SSH helper
+
+`scripts/oracle-vm.ps1` (run with `npm run vm`) wraps the Windows OpenSSH
+client for this VM. It only calls `ssh` and `scp`; it does not contact GitHub or
+store the private key.
+
+1. Keep the private key outside the repository, for example in
+   `C:\Users\<you>\.ssh\oracle_vm.key`. `.gitignore` excludes `*.key`, `*.pem`,
+   `*.ppk`, `id_*` and the local config, but a key inside the working tree is
+   still easier to leak through zips, backups or `git add -f`.
+2. Save the connection details once. The local config is written to
+   `scripts\oracle-vm.config.json`, which is gitignored:
+
+   ```powershell
+   npm run vm -- setup
+   ```
+
+   You can also copy `scripts/oracle-vm.config.example.json` to
+   `scripts\oracle-vm.config.json` and edit it. `setup -Force` overwrites an
+   existing config without asking.
+3. Connect, run a command, or copy files:
+
+   ```powershell
+   npm run vm
+   npm run vm -- run "podman ps"
+   npm run vm -- upload .\local.txt /home/ubuntu/local.txt
+   npm run vm -- download /home/ubuntu/local.txt .\local.txt
+   npm run vm -- connect -DryRun
+   ```
+
+   `-Recursive` copies folders with upload or download. `-DryRun` prints the
+   `ssh` or `scp` command without running it.
+
+Settings resolve in this order: parameters (`-VmHost`, `-User`, `-KeyPath`,
+`-Port`), environment variables (`ORACLE_VM_HOST`, `ORACLE_VM_USER`,
+`ORACLE_VM_KEY`, `ORACLE_VM_PORT`, `ORACLE_VM_CONFIG`),
+`scripts\oracle-vm.config.json`, then defaults (`ubuntu`, port `22`). The
+environment variable names match the deployment workflow secrets.
+
+The helper refuses to run when the key is tracked by git or sits inside the
+repository without an ignore rule, and warns when a key inside the repository
+appears in git history. `.gitignore` cannot remove a key that was already
+committed or pushed: rotate and revoke the old key in Oracle Cloud, update the
+`ORACLE_VM_KEY` repository secret if it was exposed, and use the new key.
+
 ## Vercel
 
 Import the repository; no extra configuration is required. Set

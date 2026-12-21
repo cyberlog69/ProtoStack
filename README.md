@@ -167,7 +167,9 @@ Configs are included for Fly.io (`fly.toml`), Render (`render.yaml`) and Netlify
 (`netlify.toml`); Vercel, Railway, Koyeb and GCP Cloud Run need no extra file.
 See **[docs/DEPLOY.md](./docs/DEPLOY.md)** for the GCP VM walkthrough, Podman
 rootless setup, health checks, build-time vs runtime variables and the known
-limitations.
+limitations. For local SSH access to the Oracle VM, `npm run vm` uses
+`scripts/oracle-vm.ps1`; see
+[Connect to the Oracle VM with the SSH helper](./docs/DEPLOY.md#connect-to-the-oracle-vm-with-the-ssh-helper).
 
 ### Quality commands
 
@@ -196,7 +198,9 @@ ProtoStack/
 ├── docs/
 │   └── DEPLOY.md                         # Docker, Podman, GCP, Fly, Render
 ├── scripts/
-│   └── ingest-protocols.mjs              # data audit (real counts, no scraping)
+│   ├── ingest-protocols.mjs              # data audit (real counts, no scraping)
+│   ├── oracle-vm.ps1                     # SSH/SCP helper for the Oracle VM
+│   └── oracle-vm.config.example.json     # template for the gitignored local config
 ├── src/
 │   ├── app/
 │   │   ├── api/
