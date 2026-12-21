@@ -53,7 +53,9 @@ function Show-Usage {
 Oracle VM SSH helper
 
 Usage:
-  npm run vm
+  npm run vm [action ...]                  # in the ProtoStack repo
+  .\vm.cmd [action ...]                    # Windows wrapper (if present)
+  .\oracle-vm.ps1 [action ...]             # PowerShell directly
   npm run vm -- setup
   npm run vm -- run "podman ps"
   npm run vm -- upload .\local.txt /home/ubuntu/local.txt
@@ -73,7 +75,7 @@ Options:
   -User <name>        SSH user. Defaults to ubuntu.
   -KeyPath <path>     Private key file. Overrides ORACLE_VM_KEY and config.
   -Port <number>      SSH port. Defaults to 22.
-  -ConfigPath <path>  Config file. Defaults to scripts\oracle-vm.config.json.
+  -ConfigPath <path>  Config file. Defaults to oracle-vm.config.json next to this script.
   -Recursive          Copy folders with upload/download.
   -DryRun             Print the ssh/scp command without running it.
 
@@ -162,7 +164,11 @@ function Read-VmConfig {
 function Get-RepoRelativePath {
   param([Parameter(Mandatory = $true)][string]$FullPath)
 
-  $root = [IO.Path]::GetFullPath($RepoRoot).TrimEnd([char[]]@('\', '/'))
+  if ([string]::IsNullOrWhiteSpace($GitRoot)) {
+    return $null
+  }
+
+  $root = [IO.Path]::GetFullPath($GitRoot).TrimEnd([char[]]@('\', '/'))
   $prefix = $root + [IO.Path]::DirectorySeparatorChar
   $normalized = [IO.Path]::GetFullPath($FullPath)
 
@@ -185,11 +191,40 @@ function Get-GitCommand {
   return $git.Source
 }
 
+function Get-GitRoot {
+  $git = Get-GitCommand
+  if ($null -eq $git) {
+    return $null
+  }
+
+  $previous = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    $output = & $git -C $RepoRoot rev-parse --show-toplevel 2>$null
+    $code = $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $previous
+  }
+
+  if ($code -ne 0) {
+    return $null
+  }
+  $root = ($output | Out-String).Trim()
+  if ([string]::IsNullOrWhiteSpace($root)) {
+    return $null
+  }
+  try {
+    return [IO.Path]::GetFullPath($root)
+  } catch {
+    return $null
+  }
+}
+
 function Invoke-Git {
   param([Parameter(Mandatory = $true)][string[]]$Arguments)
 
   $git = Get-GitCommand
-  if ($null -eq $git) {
+  if ($null -eq $git -or [string]::IsNullOrWhiteSpace($GitRoot)) {
     return $null
   }
 
@@ -199,7 +234,7 @@ function Invoke-Git {
   $previous = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
   try {
-    $output = & $git -C $RepoRoot @Arguments 2>$null
+    $output = & $git -C $GitRoot @Arguments 2>$null
     $code = $LASTEXITCODE
   } finally {
     $ErrorActionPreference = $previous
@@ -268,7 +303,7 @@ function Assert-VmHost {
   param([string]$Value)
 
   if ([string]::IsNullOrWhiteSpace($Value)) {
-    throw "No VM host configured. Run 'npm run vm -- setup' or set ORACLE_VM_HOST / -VmHost."
+    throw "No VM host configured. Run setup first (npm run vm -- setup, or .\oracle-vm.ps1 setup when copied out of the repo), or set ORACLE_VM_HOST / -VmHost."
   }
 
   $trimmed = $Value.Trim()
@@ -502,6 +537,7 @@ function Invoke-Native {
 
 # ---- Main ----
 
+$GitRoot = Get-GitRoot
 $ConfigParam = $null
 if ($PSBoundParameters.ContainsKey('ConfigPath') -and -not [string]::IsNullOrWhiteSpace($ConfigPath)) {
   $ConfigParam = $ConfigPath
@@ -570,7 +606,7 @@ $UserValue = Assert-VmUser $EffectiveUser
 $PortValue = Convert-VmPort $EffectivePort
 
 if ([string]::IsNullOrWhiteSpace($EffectiveKey)) {
-  throw "No private key configured. Run 'npm run vm -- setup' or set ORACLE_VM_KEY / -KeyPath."
+  throw "No private key configured. Run setup first (npm run vm -- setup, or .\oracle-vm.ps1 setup), or set ORACLE_VM_KEY / -KeyPath."
 }
 $KeyFull = Resolve-UserPath $EffectiveKey
 if (-not (Test-Path -LiteralPath $KeyFull -PathType Leaf)) {
