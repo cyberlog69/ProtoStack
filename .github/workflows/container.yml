@@ -157,9 +157,16 @@ jobs:
           script: |
             set -eu
 
+            export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+            if [ -S "$XDG_RUNTIME_DIR/bus" ]; then
+              export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+            fi
+
             podman pull ghcr.io/cyberlog69/protostack:latest
+            desired_id="$(podman image inspect ghcr.io/cyberlog69/protostack:latest --format '{{.Id}}')"
 
             if systemctl --user is-active protostack >/dev/null 2>&1; then
+              systemctl --user daemon-reload
               systemctl --user restart protostack
             elif podman ps -a -q --filter "name=protostack" | grep -q .; then
               podman stop protostack || true
@@ -194,6 +201,11 @@ jobs:
               exit 1
             fi
 
-            echo "ProtoStack is healthy on Oracle VM."
-            podman image inspect ghcr.io/cyberlog69/protostack:latest \
-              --format 'Running image digest: {{.Digest}}' 2>/dev/null || true
+            running_id="$(podman inspect protostack --format '{{.Image}}' 2>/dev/null || true)"
+            if [ "$running_id" != "$desired_id" ]; then
+              echo "Running container image '$running_id' does not match pulled image '$desired_id'." >&2
+              echo "If protostack is a Quadlet service, check that ~/.config/containers/systemd/protostack.container uses ghcr.io/cyberlog69/protostack:latest." >&2
+              exit 1
+            fi
+
+            echo "ProtoStack is healthy on Oracle VM (image $running_id)."

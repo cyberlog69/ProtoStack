@@ -149,7 +149,11 @@ systemctl --user status protostack
 ```
 
 Set `Image=` to your own image if you build locally. `AutoUpdate=registry`
-pulls newer images when `podman auto-update` runs.
+pulls newer images when `podman auto-update` runs. Keep the GHCR tag shown
+above (`Image=ghcr.io/cyberlog69/protostack:latest`) when you want the CI deploy
+workflow to roll out new builds; if the Quadlet unit points at a local image
+tag instead, restarts keep serving that stale local image and the workflow now
+fails the deploy check for mismatched running image IDs.
 
 ---
 
