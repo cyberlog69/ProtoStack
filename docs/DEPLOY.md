@@ -362,6 +362,33 @@ sudo cat /var/log/protostack-update.log
 reboot. `protostack-system-update --test-notify` sends a test notification.
 Set `REBOOT_IF_REQUIRED="false"` to only report that a reboot is required.
 
+### Ubuntu Pro ESM Apps on the VM
+
+Standard Ubuntu 24.04 security maintenance covers the Main and Restricted
+repositories. Universe packages such as `podman` and `buildah` get newer
+security fixes through Ubuntu Pro **ESM Apps**. The free personal Ubuntu Pro
+subscription covers up to 5 machines. The token belongs to your Ubuntu One
+account: do not commit it or pass it in a way that saves it to shell history.
+
+Attach the VM once using the browser-assisted flow (no token to paste):
+
+```bash
+sudo pro attach --no-auto-enable
+sudo pro enable esm-apps
+sudo pro enable esm-infra   # optional; extends Main/Restricted support to 2034
+sudo apt update
+sudo apt upgrade
+```
+
+`sudo pro attach` prints a link/code to open in a browser on your computer or
+phone; sign in with Ubuntu One and confirm the attach. If you prefer a token
+from <https://ubuntu.com/pro/dashboard>, `sudo pro attach TOKEN` works and
+auto-enables the recommended services, including `esm-apps` and `esm-infra`.
+
+Verify with `pro status` and `pro security-status`. Once `esm-apps` is enabled,
+the weekly `protostack-update.timer` run includes ESM Apps updates
+automatically and reports them in the ntfy notification.
+
 ## Vercel
 
 Import the repository; no extra configuration is required. Set
